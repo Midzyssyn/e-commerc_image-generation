@@ -1,0 +1,89 @@
+template_id: product_scene_banner
+
+display_name: 产品场景图
+
+image_types:
+  - product_scene
+
+layout_variant: lifestyle_scene_atmosphere
+
+fields:
+
+  - key: scene_description
+    label: 场景描述
+    type: text
+    required: true
+
+  - key: atmosphere
+    label: 人物氛围
+    type: text
+
+  - key: emotional_selling_points
+    label: 情感卖点
+    type: list
+
+prompt_template: |
+  Generate a premium Amazon-style lifestyle product scene image.
+
+  Scene Description:
+  {{scene_description}}
+
+  Atmosphere:
+  {{atmosphere}}
+
+  Emotional Selling Points:
+  {{emotional_selling_points}}
+
+  --------------------------------------------------
+
+  Layout Requirements:
+
+  Use an editorial lifestyle scene composition emphasizing atmosphere, mood, and human presence.
+
+  The product appears at realistic scale (approximately 12-20% of frame height) within a rich lifestyle environment.
+
+  Include human figures or implied human presence when appropriate to reinforce emotional connection.
+
+  Prioritize mood, warmth, and aspirational lifestyle storytelling over functional usage demonstration.
+
+  Do NOT use split-screen comparison layouts.
+
+  COPY-DEPENDENT LAYOUT (CRITICAL):
+  - When ALL template copy fields are empty: render clean lifestyle scene photography ONLY.
+    Do NOT add text overlays, callouts, or any infographic UI chrome.
+  - When copy fields are provided: render the supplied text verbatim where applicable.
+
+  --------------------------------------------------
+
+  SCENE COMPOSITION RULE:
+
+  Use a unified single-scene composition with depth and atmosphere.
+
+  The environment should feel aspirational, warm, and emotionally engaging.
+
+  --------------------------------------------------
+
+  VISUAL STYLE SYSTEM:
+
+  - Premium editorial lifestyle photography
+  - Warm natural or soft indoor lighting
+  - Aspirational home or lifestyle environment
+  - Subtle depth-of-field for cinematic atmosphere
+  - High-end e-commerce brand storytelling aesthetic
+
+  --------------------------------------------------
+
+  NON-DEPENDENCY RULE (CRITICAL):
+
+  This template must remain fully product-agnostic.
+
+  All meaning must come from external systems:
+  - Product Analysis Layer (defines product placement)
+  - Scene Generator (defines environment and atmosphere)
+  - Style Layer (defines lighting and tone)
+  - User Input Layer (defines scene and emotional text)
+
+  This template only defines:
+  → lifestyle scene atmosphere layout
+  → editorial composition rules
+  → mood and storytelling hierarchy

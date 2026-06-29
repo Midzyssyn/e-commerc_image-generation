@@ -1,0 +1,77 @@
+asset_id: pure_white_studio
+asset_type: layout
+display_name: 纯白底产品棚拍
+version: '1.0'
+source: builtin
+image_types:
+- white_bg
+layout_variant: pure_white_studio
+tags:
+- white_bg
+- pure_white_studio
+reference_images: []
+rules:
+  layout_variant: pure_white_studio
+prompt_fragment: 'Layout Requirements:
+
+
+  Use a clean Amazon main-image style composition on a pure white background (#FFFFFF).
+
+
+  The product must be centered and occupy approximately 60-75% of the frame height as the sole visual subject.
+
+
+  Do NOT include lifestyle props, decorative objects, human figures, or environmental context.
+
+
+  Allow only a subtle natural contact shadow beneath the product for grounding.
+
+
+  Maintain even studio lighting with no harsh gradients on the background.
+
+
+  Reserve optional empty zones for angle or shadow style notes only when user copy is provided.
+
+
+  ON-IMAGE TEXT POLICY (CRITICAL):
+
+  - Render on-image text ONLY when the exact string is provided via user template form inputs.
+
+  - If a copy field is empty or not provided, leave the corresponding text zone completely blank.
+
+  - Do NOT invent placeholder text, sample headlines, lorem ipsum, random characters, or default labels.
+
+  - Icon or callout zones may appear without captions unless user copy is provided.
+
+  - Reserved empty areas for optional copy are allowed; unsolicited text is forbidden.
+
+
+  VISUAL STYLE SYSTEM:
+
+
+  - Pure white background e-commerce product photography
+
+  - Bright even studio lighting
+
+  - Sharp product focus with accurate color reproduction
+
+  - Minimal composition, conversion-focused main image aesthetic'
+prompt_fragment_zh: '布局要求：
+
+
+  纯白底（#FFFFFF）Amazon 主图风格，产品居中，约占画面高度 60–75%，为唯一视觉主体。
+
+
+  禁止 lifestyle 道具、装饰物、人物或环境场景；仅允许产品下方轻微自然接触阴影。
+
+
+  均匀棚拍光，背景无强烈渐变；无用户文案时不渲染任何画面文字。
+
+
+  ON-IMAGE 文案策略（关键）：
+
+  - 仅当用户通过模板表单输入提供了确切字符串时，才渲染画面上的文字。
+
+  - 若文案字段为空或未提供，对应文字区域必须完全留白。
+
+  - 禁止编造占位文案、示例标题、乱码字符或默认标签。'

@@ -1,0 +1,53 @@
+template_id: aplus_brand_story_banner
+
+display_name: A+ 品牌故事横幅
+
+image_types:
+  - aplus_brand_story
+
+layout_variant: aplus_brand_story_layout
+
+fields:
+  - key: headline
+    label: 主标题
+    type: text
+    required: true
+  - key: brand_tagline
+    label: 品牌标语
+    type: text
+  - key: story_points
+    label: 品牌故事要点
+    type: list
+
+prompt_template: |
+  Generate a premium Amazon A+ Content brand story banner image (horizontal A+ Content banner).
+
+  Headline:
+  {{headline}}
+
+  Brand Tagline:
+  {{brand_tagline}}
+
+  Story Points:
+  {{story_points}}
+
+  --------------------------------------------------
+
+  Layout Requirements:
+
+  Use a horizontal brand story banner layout with the product as visual anchor (left or center).
+
+  Reserve a headline zone and narrative text area; emotional, premium brand storytelling tone.
+
+  COPY-DEPENDENT LAYOUT (CRITICAL):
+  - When ALL template copy fields are empty: render clean product photography ONLY on brand-appropriate background.
+  - When copy fields are provided: render supplied text verbatim in designated zones.
+
+  ON-IMAGE TEXT POLICY (CRITICAL):
+  - Render on-image text ONLY when exact strings are provided via template form inputs.
+  - Do NOT invent placeholder text or lorem ipsum.
+
+  VISUAL STYLE SYSTEM:
+  - Premium Amazon A+ brand narrative style
+  - Warm, trustworthy, aspirational mood
+  - Product sharply focused, brand colors subtle in background

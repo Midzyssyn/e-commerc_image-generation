@@ -1,0 +1,40 @@
+asset_id: aplus_operation_steps_layout
+asset_type: layout
+display_name: A+ 操作步骤横版
+version: '1.0'
+source: builtin
+image_types:
+- aplus_operation_steps
+layout_variant: aplus_operation_steps_layout
+tags:
+- aplus
+- operation_steps
+reference_images: []
+rules:
+  layout_variant: aplus_operation_steps_layout
+prompt_fragment: |
+  Layout Requirements:
+
+  Amazon A+ Content step-by-step instruction banner, horizontal A+ Content banner.
+
+  Numbered step flow left to right; product in progressive usage states (20–30% per step zone).
+
+  Top headline zone; 3–4 step panels with optional step label areas.
+
+  When ALL copy fields are empty: step flow structure without step text labels.
+
+  ON-IMAGE TEXT POLICY (CRITICAL):
+  - Render on-image text ONLY when exact strings are provided via user template form inputs.
+prompt_fragment_zh: |
+  布局要求：
+
+  Amazon A+ 操作步骤横幅，横版 A+ 横幅。
+
+  从左到右编号分步流程；产品在各步骤中渐进展示（每步区约占 20–30%）。
+
+  顶部主标题区；3–4 个步骤面板含可选步骤标签区。
+
+  全部 copy 为空时仅步骤结构，无步骤文字。
+
+  ON-IMAGE 文案策略（关键）：
+  - 仅当用户通过模板表单提供了确切字符串时，才渲染画面上的文字。

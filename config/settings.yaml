@@ -1,0 +1,123 @@
+# Modular RAG MCP Server - Configuration
+# This is the main configuration file for the MCP Server.
+# Edit this file to configure LLM, Embedding, VectorStore, and other services.
+
+# =============================================================================
+# LLM Configuration
+# =============================================================================
+llm:
+  provider: "deepseek"  # Options: openai, azure, ollama, deepseek
+  model: "deepseek-chat"
+  deployment_name: "deepseek-chat"
+  azure_endpoint: ""
+  api_version: ""
+  api_key: "sk-xxxx"  # Set DEEPSEEK_API_KEY in .env (see config/test_credentials.yaml)
+  base_url: "https://api.deepseek.com"
+  temperature: 0.0
+  max_tokens: 4096
+
+# =============================================================================
+# Embedding Configuration
+# =============================================================================
+embedding:
+  provider: "ollama"  # Options: openai, azure, ollama
+  model: "nomic-embed-text"
+  dimensions: 768  # nomic-embed-text typical dims (used for validation)
+  # Azure-compatible settings (azure_endpoint triggers Azure compat mode):
+  azure_endpoint: ""
+  deployment_name: ""
+  api_version: ""
+  api_key: ""
+  base_url: "http://localhost:11434"
+
+# =============================================================================
+# Vision LLM Configuration (for Image Captioning)
+# =============================================================================
+vision_llm:
+  enabled: true  # Enabled: using Qianwen visual model
+  provider: "openai"  # OpenAI-compatible interface for Qwen vision
+  model: "qwen-vl-max"
+  azure_endpoint: ""
+  deployment_name: ""
+  api_version: ""
+  api_key: "sk-xxxx"  # Set OPENAI_API_KEY in .env (DashScope compatible-mode key)
+  base_url: "https://dashscope.aliyuncs.com/compatible-mode/v1"
+  max_image_size: 2048  # Max dimension (width/height) for image compression
+  vlm_max_concurrency: 3  # 创意方案参考图 VLM 并行上限，1=串行
+
+# =============================================================================
+# Vector Store Configuration
+# =============================================================================
+vector_store:
+  provider: "chroma"  # Options: chroma, qdrant, pinecone
+  persist_directory: "./data/db/chroma"
+  collection_name: "default"
+
+# =============================================================================
+# Retrieval Configuration
+# =============================================================================
+retrieval:
+  dense_top_k: 20
+  sparse_top_k: 20
+  fusion_top_k: 10
+  rrf_k: 60  # RRF constant
+
+# =============================================================================
+# Rerank Configuration
+# =============================================================================
+rerank:
+  enabled: false
+  provider: "none"  # Options: none, cross_encoder, llm
+  model: "none"
+  top_k: 5
+
+# =============================================================================
+# Evaluation Configuration
+# =============================================================================
+evaluation:
+  enabled: false
+  provider: "custom"  # Options: ragas, deepeval, custom
+  metrics:
+    - "hit_rate"
+    - "mrr"
+    - "faithfulness"
+
+# =============================================================================
+# Observability Configuration
+# =============================================================================
+observability:
+  log_level: "INFO"  # Options: DEBUG, INFO, WARNING, ERROR
+  trace_enabled: true
+  trace_file: "./logs/traces.jsonl"
+  structured_logging: true
+
+# =============================================================================
+# Image Generation Configuration (Product Image Workflow)
+# =============================================================================
+image_generation:
+  provider: "gpt_image"  # Options: gpt_image (MVP), flux, comfyui (phase 2)
+  model: "doubao-seedream-4-0-250828"
+  api_key: "sk-xxxx"  # Set OPENAI_API_KEY in .env
+  base_url: "https://www.moyu.info/v1"
+  size: "1920x1920"
+  output_collection: "product_generation"
+  max_concurrency: 2  # 并行生图 slot 数，设为 1 则串行
+
+# =============================================================================
+# Ingestion Configuration
+# =============================================================================
+ingestion:
+  chunk_size: 1000
+  chunk_overlap: 200
+  splitter: "recursive"  # Options: recursive, semantic, fixed_length
+  batch_size: 100
+  
+  # Chunk Refiner Configuration (C5)
+  chunk_refiner:
+    use_llm: true  # Set to true to enable LLM-based refinement (requires LLM config)
+    # When use_llm is false or LLM call fails, falls back to rule-based refinement
+  
+  # Metadata Enricher Configuration (C6)
+  metadata_enricher:
+    use_llm: true  # Set to true to enable LLM-based enrichment (requires LLM config)
+    # When use_llm is false or LLM call fails, falls back to rule-based enrichment

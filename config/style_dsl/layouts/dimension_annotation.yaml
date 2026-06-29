@@ -1,0 +1,78 @@
+asset_id: dimension_annotation
+asset_type: layout
+display_name: 尺寸标注信息图
+version: '1.0'
+source: builtin
+image_types:
+- product_dimensions
+layout_variant: dimension_annotation
+tags:
+- product_dimensions
+- dimension_annotation
+reference_images: []
+rules:
+  layout_variant: dimension_annotation
+prompt_fragment: 'Layout Requirements:
+
+
+  Use a clean horizontal infographic layout focused on product dimension visualization.
+
+
+  Place the product in the center as the scale anchor, occupying approximately 40-55% of frame height.
+
+
+  Add dimension annotation lines (horizontal and vertical) with arrow endpoints pointing to product edges.
+
+
+  Reserve optional empty label zones adjacent to each dimension line for measurement values.
+
+
+  Optionally include a reference object zone (e.g., hand, coin, ruler) when user copy specifies a reference.
+
+
+  Do NOT render measurement numbers, unit labels, or dimension text unless provided via user template form inputs.
+
+
+  Maintain clean neutral background with high readability for annotation lines.
+
+
+  ON-IMAGE TEXT POLICY (CRITICAL):
+
+  - Render on-image text ONLY when the exact string is provided via user template form inputs.
+
+  - If a copy field is empty or not provided, leave the corresponding text zone completely blank.
+
+  - Do NOT invent placeholder text, sample headlines, lorem ipsum, random characters, or default labels.
+
+  - Dimension lines and arrows may appear without numeric labels unless user copy is provided.
+
+
+  VISUAL STYLE SYSTEM:
+
+
+  - Technical e-commerce dimension infographic style
+
+  - Clean white or light neutral background
+
+  - Thin precise annotation lines with arrow heads
+
+  - Product remains sharply focused and proportionally accurate'
+prompt_fragment_zh: '布局要求：
+
+
+  横版尺寸标注信息图，产品居中作为比例锚点（约占画面高度 40–55%）。
+
+
+  添加水平/垂直尺寸标注线与箭头端点；标注线旁保留可选空白数值标签区。
+
+
+  无用户表单输入时不渲染测量数值、单位或尺寸文字；参照物区域仅在有用户文案时出现。
+
+
+  ON-IMAGE 文案策略（关键）：
+
+  - 仅当用户通过模板表单输入提供了确切字符串时，才渲染画面上的文字。
+
+  - 若文案字段为空或未提供，对应文字区域必须完全留白。
+
+  - 禁止编造占位文案、示例标题、乱码字符或默认标签。'

@@ -1,0 +1,45 @@
+template_id: aplus_product_details_banner
+
+display_name: A+ 产品细节横幅
+
+image_types:
+  - aplus_product_details
+
+layout_variant: aplus_product_details_layout
+
+fields:
+  - key: headline
+    label: 主标题
+    type: text
+    required: true
+  - key: detail_points
+    label: 细节要点
+    type: list
+
+prompt_template: |
+  Generate a premium Amazon A+ Content product details banner (horizontal A+ Content banner).
+
+  Headline:
+  {{headline}}
+
+  Detail Points:
+  {{detail_points}}
+
+  --------------------------------------------------
+
+  Layout Requirements:
+
+  Use a horizontal detail showcase layout with macro close-ups and product breakdown zones.
+
+  Highlight craftsmanship, materials, and structural details with callout annotations.
+
+  COPY-DEPENDENT LAYOUT (CRITICAL):
+  - When ALL copy fields are empty: render clean product detail photography ONLY.
+  - When copy provided: render supplied text on detail callout labels.
+
+  ON-IMAGE TEXT POLICY (CRITICAL):
+  - Render on-image text ONLY when exact strings are provided via template form inputs.
+
+  VISUAL STYLE SYSTEM:
+  - Premium detail macro photography style
+  - Technical yet approachable presentation

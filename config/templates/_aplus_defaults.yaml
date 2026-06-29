@@ -1,0 +1,8 @@
+# image_type -> default template_id mapping (Amazon A+ Content)
+image_type_defaults:
+  aplus_brand_story: aplus_brand_story_banner
+  aplus_selling_points: aplus_selling_points_banner
+  aplus_product_details: aplus_product_details_banner
+  aplus_advantage_comparison: aplus_advantage_comparison_banner
+  aplus_usage_scene: aplus_usage_scene_banner
+  aplus_operation_steps: aplus_operation_steps_banner

@@ -1,0 +1,91 @@
+template_id: product_dimensions_banner
+
+display_name: 产品尺寸图
+
+image_types:
+  - product_dimensions
+
+layout_variant: dimension_annotation
+
+fields:
+
+  - key: dimension_labels
+    label: 尺寸标注
+    type: list
+    required: true
+
+  - key: unit
+    label: 单位
+    type: text
+
+  - key: reference_object
+    label: 参照物
+    type: text
+
+prompt_template: |
+  Generate a premium Amazon-style product dimension annotation image.
+
+  Dimension Labels:
+  {{dimension_labels}}
+
+  Unit:
+  {{unit}}
+
+  Reference Object:
+  {{reference_object}}
+
+  --------------------------------------------------
+
+  Layout Requirements:
+
+  Use a clean horizontal infographic layout focused on product dimension visualization.
+
+  Place the product in the center as the scale anchor, occupying approximately 40-55% of frame height.
+
+  Add dimension annotation lines (horizontal and vertical) with arrow endpoints pointing to product edges.
+
+  COPY-DEPENDENT LAYOUT (CRITICAL):
+  - When ALL template copy fields are empty: render clean product photography ONLY.
+    Do NOT add dimension lines, arrows, measurement labels, or any infographic UI chrome.
+  - When copy fields are provided: render the supplied dimension values verbatim on annotation labels.
+
+  --------------------------------------------------
+
+  CORE VISUAL STRUCTURE:
+
+  1. CENTRAL PRODUCT ZONE
+  The product is centered as the scale and proportion anchor.
+
+  2. DIMENSION ANNOTATION SYSTEM
+  When dimension_labels are provided:
+  - Add horizontal and vertical dimension lines with arrow heads
+  - Place measurement values adjacent to each line using supplied text verbatim
+  - Include unit label when unit field is provided
+
+  3. REFERENCE OBJECT ZONE
+  When reference_object is provided, include the specified reference for scale comparison.
+
+  --------------------------------------------------
+
+  VISUAL STYLE SYSTEM:
+
+  - Technical e-commerce dimension infographic style
+  - Clean white or light neutral background
+  - Thin precise annotation lines with arrow heads
+  - Product remains sharply focused and proportionally accurate
+
+  --------------------------------------------------
+
+  NON-DEPENDENCY RULE (CRITICAL):
+
+  This template must remain fully product-agnostic.
+
+  All meaning must come from external systems:
+  - Product Analysis Layer (defines product shape and proportions)
+  - Style Layer (defines lighting and tone)
+  - User Input Layer (defines dimension values and units)
+
+  This template only defines:
+  → dimension annotation layout logic
+  → measurement line structure
+  → scale visualization rules

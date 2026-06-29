@@ -1,0 +1,97 @@
+template_id: usage_scenario_banner
+
+display_name: 产品运用场景图
+
+image_types:
+  - usage_scenario
+
+layout_variant: usage_environment_dual
+
+fields:
+
+  - key: scenario
+    label: 使用场景
+    type: text
+    required: true
+
+  - key: user_action
+    label: 用户动作
+    type: text
+
+  - key: environment_details
+    label: 环境细节
+    type: list
+
+prompt_template: |
+  Generate a premium Amazon-style dual usage scenario image.
+
+  Scenario:
+  {{scenario}}
+
+  User Action:
+  {{user_action}}
+
+  Environment Details:
+  {{environment_details}}
+
+  --------------------------------------------------
+
+  Layout Requirements:
+
+  Use a horizontal split-screen composition showing two distinct usage environments for the same product.
+
+  Emphasize WHAT the user is doing and WHERE the product is used, not emotional storytelling.
+
+  Both halves must share consistent lighting, color temperature, and photographic style.
+
+  The product on each side must appear at consistent realistic scale (approximately 12-22% of each half's frame height).
+
+  COPY-DEPENDENT LAYOUT (CRITICAL):
+  - When ALL template copy fields are empty: render clean product/scene photography ONLY.
+    Do NOT add labels, callouts, or any infographic UI chrome.
+  - When copy fields are provided: render the supplied text verbatim where applicable.
+
+  --------------------------------------------------
+
+  LEFT SCENE (USAGE A):
+
+  The left half represents the first usage environment with clear user action context.
+
+  --------------------------------------------------
+
+  RIGHT SCENE (USAGE B):
+
+  The right half represents an alternative usage environment with a different but related user action.
+
+  --------------------------------------------------
+
+  COMPARISON STRUCTURE RULE:
+
+  Ensure both scenes share consistent lighting, color temperature, and photographic style.
+  Emphasize contrast in usage context, not in visual style.
+
+  --------------------------------------------------
+
+  VISUAL STYLE SYSTEM:
+
+  - Premium commercial lifestyle photography
+  - Realistic usage environments
+  - Action-oriented composition showing functional product use
+  - Warm neutral lighting with subtle depth-of-field
+
+  --------------------------------------------------
+
+  NON-DEPENDENCY RULE (CRITICAL):
+
+  This template must remain fully product-agnostic.
+
+  All meaning must come from external systems:
+  - Product Analysis Layer (defines usage modes)
+  - Scene Generator (defines environment details)
+  - Style Layer (defines lighting and tone)
+  - User Input Layer (defines scenario text)
+
+  This template only defines:
+  → dual usage environment layout
+  → action-focused scene structure
+  → visual hierarchy

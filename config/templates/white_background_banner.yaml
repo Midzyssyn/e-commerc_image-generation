@@ -1,0 +1,66 @@
+template_id: white_background_banner
+
+display_name: 白底图
+
+image_types:
+  - white_bg
+
+layout_variant: pure_white_studio
+
+fields:
+
+  - key: shooting_angle
+    label: 拍摄角度
+    type: text
+
+  - key: shadow_style
+    label: 阴影风格
+    type: text
+
+prompt_template: |
+  Generate an Amazon pure white background main product image.
+
+  Shooting Angle:
+  {{shooting_angle}}
+
+  Shadow Style:
+  {{shadow_style}}
+
+  Layout Requirements:
+
+  Use a clean Amazon main-image style composition on a pure white background (#FFFFFF).
+
+  The product must be centered and occupy approximately 60-75% of the frame height as the sole visual subject.
+
+  Do NOT include lifestyle props, decorative objects, human figures, or environmental context.
+
+  Allow only a subtle natural contact shadow beneath the product for grounding.
+
+  COPY-DEPENDENT LAYOUT (CRITICAL):
+  - When ALL template copy fields are empty: render clean product photography ONLY on pure white.
+    Do NOT add callouts, labels, props, or any infographic UI chrome.
+  - When copy fields are provided: apply the specified angle or shadow style as described.
+
+  Visual Style:
+
+  Pure white background e-commerce product photography.
+
+  Bright even studio lighting.
+
+  Sharp product focus with accurate color reproduction.
+
+  Minimal composition, conversion-focused main image aesthetic.
+
+  NON-DEPENDENCY RULE (CRITICAL):
+
+  This template must remain fully product-agnostic.
+
+  All meaning must come from external systems:
+  - Product Analysis Layer (defines product appearance)
+  - Style Layer (defines lighting and tone)
+  - User Input Layer (defines angle and shadow preferences)
+
+  This template only defines:
+  → pure white studio layout
+  → product centering and scale rules
+  → minimal main-image aesthetic

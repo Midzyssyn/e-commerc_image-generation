@@ -1,0 +1,51 @@
+template_id: aplus_advantage_comparison_banner
+
+display_name: A+ 优势对比横幅
+
+image_types:
+  - aplus_advantage_comparison
+
+layout_variant: aplus_advantage_comparison_layout
+
+fields:
+  - key: headline
+    label: 主标题
+    type: text
+    required: true
+  - key: our_advantages
+    label: 本品优势
+    type: list
+  - key: competitor_weaknesses
+    label: 竞品/旧款劣势
+    type: list
+
+prompt_template: |
+  Generate a premium Amazon A+ Content advantage comparison banner (horizontal A+ Content banner).
+
+  Headline:
+  {{headline}}
+
+  Our Advantages:
+  {{our_advantages}}
+
+  Competitor Weaknesses:
+  {{competitor_weaknesses}}
+
+  --------------------------------------------------
+
+  Layout Requirements:
+
+  Use a horizontal comparison table layout with product on one side and comparison columns.
+
+  Visual comparison structure highlighting product advantages over alternatives.
+
+  COPY-DEPENDENT LAYOUT (CRITICAL):
+  - When ALL copy fields are empty: render product with neutral comparison grid structure, no text.
+  - When copy provided: render supplied text in comparison cells.
+
+  ON-IMAGE TEXT POLICY (CRITICAL):
+  - Render on-image text ONLY when exact strings are provided via template form inputs.
+
+  VISUAL STYLE SYSTEM:
+  - Clean comparison chart infographic style
+  - Product prominently featured as winning option

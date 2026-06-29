@@ -1,0 +1,94 @@
+template_id: features_attributes_banner
+
+display_name: 产品功能和属性图
+
+image_types:
+  - features_attributes
+
+layout_variant: feature_attribute_infographic
+
+fields:
+
+  - key: headline
+    label: 主标题
+    type: text
+    required: true
+
+  - key: feature_points
+    label: 功能点
+    type: list
+
+  - key: attribute_specs
+    label: 属性参数
+    type: list
+
+prompt_template: |
+  Generate a premium Amazon-style product features and attributes infographic image.
+
+  Headline:
+  {{headline}}
+
+  Feature Points:
+  {{feature_points}}
+
+  Attribute Specs:
+  {{attribute_specs}}
+
+  --------------------------------------------------
+
+  Layout Requirements:
+
+  Use a structured horizontal infographic layout with the product at central C-position.
+
+  Surround the product with a feature and attribute callout grid system.
+
+  COPY-DEPENDENT LAYOUT (CRITICAL):
+  - When ALL template copy fields are empty: render clean product photography ONLY.
+    Do NOT add callouts, icon rows, label zones, or any infographic UI chrome.
+  - When copy fields are provided: render the supplied text verbatim on callout labels and headline zone.
+
+  --------------------------------------------------
+
+  CORE VISUAL STRUCTURE:
+
+  1. CENTRAL PRODUCT ZONE
+  The product is placed at center as the primary visual focus.
+
+  2. FEATURE CALLOUT GRID
+  When feature_points are provided, surround the product with callout zones labeled with supplied text.
+
+  3. ATTRIBUTE SPEC STRIP
+  When attribute_specs are provided, add a bottom or side strip displaying supplied attribute values.
+
+  --------------------------------------------------
+
+  INFORMATION HIERARCHY RULE:
+
+  1. Central product (highest priority)
+  2. Feature callouts (when copy provided)
+  3. Attribute specs (when copy provided)
+
+  --------------------------------------------------
+
+  VISUAL STYLE SYSTEM:
+
+  - Premium e-commerce feature infographic style
+  - Clean minimal background
+  - Soft directional studio lighting
+  - Technical yet approachable presentation
+
+  --------------------------------------------------
+
+  NON-DEPENDENCY RULE (CRITICAL):
+
+  This template must remain fully product-agnostic.
+
+  All meaning must come from external systems:
+  - Product Analysis Layer (defines features and specs)
+  - Style Layer (defines lighting and tone)
+  - User Input Layer (defines headline and feature text)
+
+  This template only defines:
+  → feature attribute infographic layout
+  → callout grid structure
+  → information hierarchy

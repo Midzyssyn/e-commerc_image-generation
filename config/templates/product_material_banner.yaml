@@ -1,0 +1,105 @@
+template_id: product_material_banner
+
+display_name: 产品材质图
+
+image_types:
+  - product_material
+
+layout_variant: material_closeup_breakdown
+
+fields:
+
+  - key: material_name
+    label: 材质名称
+    type: text
+    required: true
+
+  - key: texture_focus
+    label: 纹理焦点
+    type: text
+
+  - key: craft_details
+    label: 工艺细节
+    type: list
+
+  - key: summary_text
+    label: 底部总结文案
+    type: text
+
+prompt_template: |
+  Generate a premium Amazon-style product material detail infographic image.
+
+  Material:
+  {{material_name}}
+
+  Texture Focus:
+  {{texture_focus}}
+
+  Craft Details:
+  {{craft_details}}
+
+  Summary Text:
+  {{summary_text}}
+
+  --------------------------------------------------
+
+  Layout Requirements:
+
+  Use a clean horizontal infographic layout focused on material and texture visualization.
+
+  Place the product in central C-position as the primary visual focus.
+
+  COPY-DEPENDENT LAYOUT (CRITICAL):
+  - When ALL template copy fields are empty: render clean product photography ONLY.
+    Do NOT add circular callouts, pointer lines, label zones, or any infographic UI chrome.
+  - When copy fields are provided: render the supplied text verbatim on callout labels and summary banner.
+
+  --------------------------------------------------
+
+  CORE VISUAL STRUCTURE:
+
+  1. CENTRAL HERO ZONE
+  The product is placed in the center, sharply focused and visually dominant.
+
+  2. MATERIAL DETAIL CALLOUT SYSTEM
+  When craft_details or texture_focus are provided:
+  - Surround the product with circular macro zoom-in callouts
+  - Connect callouts with thin dotted or pointer lines
+  - Label each callout with supplied text verbatim
+
+  3. BOTTOM SUMMARY BANNER
+  When summary_text is provided, add a full-width bottom banner displaying that text verbatim.
+
+  --------------------------------------------------
+
+  INFORMATION HIERARCHY RULE:
+
+  1. Central product (highest priority)
+  2. Material callouts (when copy provided)
+  3. Bottom summary banner (when copy provided)
+
+  --------------------------------------------------
+
+  VISUAL STYLE SYSTEM:
+
+  - Macro-level material clarity emphasis
+  - Soft directional studio lighting
+  - Clean minimal background
+  - Warm neutral color palette
+  - Technical yet elegant e-commerce presentation
+
+  --------------------------------------------------
+
+  NON-DEPENDENCY RULE (CRITICAL):
+
+  This template must remain fully product-agnostic.
+
+  All meaning must come from external systems:
+  - Product Analysis Layer (defines material and craft details)
+  - Style Layer (defines lighting and tone)
+  - User Input Layer (defines text content)
+
+  This template only defines:
+  → material closeup layout structure
+  → macro callout system
+  → information architecture

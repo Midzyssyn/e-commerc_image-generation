@@ -1,0 +1,79 @@
+asset_id: purpose_benefit_focus
+asset_type: layout
+display_name: 用途收益焦点
+version: '1.0'
+source: builtin
+image_types:
+- product_purpose
+layout_variant: purpose_benefit_focus
+tags:
+- product_purpose
+- purpose_benefit_focus
+reference_images: []
+rules:
+  layout_variant: purpose_benefit_focus
+prompt_fragment: 'Layout Requirements:
+
+
+  Use a single-focus horizontal composition emphasizing product purpose and benefit messaging.
+
+
+  Place the product on the left or center-left at realistic scale (approximately 25-35% of frame height).
+
+
+  Reserve three optional text zones on the right or upper area for:
+
+  - core purpose statement
+
+  - target audience description
+
+  - problem solved / key benefit
+
+
+  Do NOT include lifestyle scenes, human figures, or dual-scene comparisons.
+
+
+  Keep background clean and minimal to prioritize informational clarity.
+
+
+  Do NOT render purpose, audience, or benefit text unless provided via user template form inputs.
+
+
+  When ALL copy fields are empty: render clean product photography ONLY without text zones or UI chrome.
+
+
+  ON-IMAGE TEXT POLICY (CRITICAL):
+
+  - Render on-image text ONLY when the exact string is provided via user template form inputs.
+
+  - If a copy field is empty or not provided, leave the corresponding text zone completely blank.
+
+  - Do NOT invent placeholder text, sample headlines, lorem ipsum, random characters, or default labels.
+
+
+  VISUAL STYLE SYSTEM:
+
+
+  - Clean benefit-focused e-commerce layout
+
+  - Soft even studio lighting
+
+  - Minimal neutral background
+
+  - Product sharply focused with clear information hierarchy'
+prompt_fragment_zh: '布局要求：
+
+
+  横版单焦点用途收益构图，产品在左或中左（约占画面高度 25–35%），右侧或上方保留三个可选文案区：核心用途、目标用户、解决问题/核心收益。
+
+
+  不含 lifestyle 场景、人物或双场景对比；全部 copy 为空时仅渲染干净产品摄影。
+
+
+  ON-IMAGE 文案策略（关键）：
+
+  - 仅当用户通过模板表单输入提供了确切字符串时，才渲染画面上的文字。
+
+  - 若文案字段为空或未提供，对应文字区域必须完全留白。
+
+  - 禁止编造占位文案、示例标题、乱码字符或默认标签。'

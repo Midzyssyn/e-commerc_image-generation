@@ -1,0 +1,95 @@
+template_id: operation_steps_banner
+
+display_name: 产品操作步骤图
+
+image_types:
+  - operation_steps
+
+layout_variant: step_by_step_instruction
+
+fields:
+
+  - key: steps_title
+    label: 步骤标题
+    type: text
+    required: true
+
+  - key: operation_steps
+    label: 操作步骤
+    type: list
+
+  - key: usage_note
+    label: 注意事项
+    type: text
+
+prompt_template: |
+  Generate a premium Amazon-style product operation steps guide image.
+
+  Steps Title:
+  {{steps_title}}
+
+  Operation Steps:
+  {{operation_steps}}
+
+  Usage Note:
+  {{usage_note}}
+
+  --------------------------------------------------
+
+  Layout Requirements:
+
+  Use a structured horizontal infographic layout communicating product operation steps.
+
+  Divide the composition into three functional regions:
+
+  1. MAIN PRODUCT ZONE (LEFT): product in ready-to-use state as visual anchor.
+
+  2. OPERATION STEPS ZONE (CENTER): three or four sequential steps in horizontal flow with directional arrows.
+
+  3. DETAIL ZONE (RIGHT): optional close-up views highlighting key interaction points.
+
+  COPY-DEPENDENT LAYOUT (CRITICAL):
+  - When ALL template copy fields are empty: render clean product photography ONLY.
+    Do NOT add step panels, arrows, label zones, or any infographic UI chrome.
+  - When copy fields are provided: render the supplied text verbatim on step labels and note strip.
+
+  --------------------------------------------------
+
+  OPERATION STEPS ZONE RULES:
+
+  When operation_steps are provided:
+  - Divide into sequential steps matching the supplied list
+  - Each step includes a visual illustration and label with supplied text verbatim
+  - Use clear directional flow arrows between steps
+
+  --------------------------------------------------
+
+  BOTTOM NOTE STRIP:
+
+  When usage_note is provided, add a bottom strip displaying that text verbatim.
+
+  --------------------------------------------------
+
+  VISUAL STYLE SYSTEM:
+
+  - Clear instructional e-commerce infographic style
+  - Clean neutral background
+  - Even studio lighting for readability
+  - Action-oriented step illustrations
+
+  --------------------------------------------------
+
+  NON-DEPENDENCY RULE (CRITICAL):
+
+  This template must remain fully product-agnostic.
+
+  All meaning must come from external systems:
+  - Product Analysis Layer (defines operation sequence)
+  - Scene Generator (defines visual representation of steps)
+  - Style Layer (defines lighting and tone)
+  - User Input Layer (defines title and step text)
+
+  This template only defines:
+  → step-by-step instruction layout
+  → operation flow structure
+  → information architecture

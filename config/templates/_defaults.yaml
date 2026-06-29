@@ -1,0 +1,10 @@
+# image_type -> default template_id mapping
+image_type_defaults:
+  white_bg: white_background_banner
+  product_dimensions: product_dimensions_banner
+  usage_scenario: usage_scenario_banner
+  features_attributes: features_attributes_banner
+  product_material: product_material_banner
+  operation_steps: operation_steps_banner
+  product_purpose: product_purpose_banner
+  product_scene: product_scene_banner

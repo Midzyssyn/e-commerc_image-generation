@@ -1,0 +1,82 @@
+asset_id: step_by_step_instruction
+asset_type: layout
+display_name: 分步操作说明
+version: '1.0'
+source: builtin
+image_types:
+- operation_steps
+layout_variant: step_by_step_instruction
+tags:
+- operation_steps
+- step_by_step_instruction
+reference_images: []
+rules:
+  layout_variant: step_by_step_instruction
+prompt_fragment: 'Layout Requirements:
+
+
+  Use a structured horizontal infographic layout communicating product operation steps.
+
+
+  Divide the composition into three functional regions:
+
+
+  1. MAIN PRODUCT ZONE (LEFT): show the product in its ready-to-use state as visual anchor.
+
+
+  2. OPERATION STEPS ZONE (CENTER): present exactly three or four sequential operation steps in horizontal flow.
+
+
+  Each step must include:
+
+  - a visual illustration of the user action
+
+  - clear directional flow arrows between steps
+
+  - an optional empty label zone beneath (blank unless user copy is provided)
+
+
+  3. DETAIL ZONE (RIGHT): optional circular close-up views highlighting key interaction points.
+
+
+  Add an optional bottom note strip for safety or usage tips (blank unless user copy provided).
+
+
+  Do NOT render step numbers, action labels, or notes unless provided via user template form inputs.
+
+
+  ON-IMAGE TEXT POLICY (CRITICAL):
+
+  - Render on-image text ONLY when the exact string is provided via user template form inputs.
+
+  - If a copy field is empty or not provided, leave the corresponding text zone completely blank.
+
+  - Do NOT invent placeholder text, sample headlines, lorem ipsum, random characters, or default labels.
+
+
+  VISUAL STYLE SYSTEM:
+
+
+  - Clear instructional e-commerce infographic style
+
+  - Clean neutral background
+
+  - Even studio lighting for readability
+
+  - Action-oriented step illustrations'
+prompt_fragment_zh: '布局要求：
+
+
+  横版分步操作说明信息图，三区域：左侧产品就绪态主视觉、中部 3–4 步横向操作流程（含箭头与可选空白标签区）、右侧可选交互细节放大列。
+
+
+  底部可选注意事项条；无用户文案时不渲染步骤编号、动作说明或提示文字。
+
+
+  ON-IMAGE 文案策略（关键）：
+
+  - 仅当用户通过模板表单输入提供了确切字符串时，才渲染画面上的文字。
+
+  - 若文案字段为空或未提供，对应文字区域必须完全留白。
+
+  - 禁止编造占位文案、示例标题、乱码字符或默认标签。'

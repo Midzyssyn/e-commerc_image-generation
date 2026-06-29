@@ -1,0 +1,51 @@
+template_id: aplus_usage_scene_banner
+
+display_name: A+ 产品场景横幅
+
+image_types:
+  - aplus_usage_scene
+
+layout_variant: aplus_usage_scene_layout
+
+fields:
+  - key: headline
+    label: 主标题
+    type: text
+    required: true
+  - key: scene_description
+    label: 场景描述
+    type: text
+  - key: scene_highlights
+    label: 场景亮点
+    type: list
+
+prompt_template: |
+  Generate a premium Amazon A+ Content usage scene lifestyle banner (horizontal A+ Content banner).
+
+  Headline:
+  {{headline}}
+
+  Scene Description:
+  {{scene_description}}
+
+  Scene Highlights:
+  {{scene_highlights}}
+
+  --------------------------------------------------
+
+  Layout Requirements:
+
+  Use a horizontal lifestyle scene with product in authentic use environment.
+
+  Person or environment as scale reference; aspirational real-world context.
+
+  COPY-DEPENDENT LAYOUT (CRITICAL):
+  - When ALL copy fields are empty: render lifestyle scene photography ONLY without text overlays.
+  - When copy provided: render supplied text in headline and highlight zones.
+
+  ON-IMAGE TEXT POLICY (CRITICAL):
+  - Render on-image text ONLY when exact strings are provided via template form inputs.
+
+  VISUAL STYLE SYSTEM:
+  - Premium lifestyle photography
+  - Natural lighting, authentic usage context

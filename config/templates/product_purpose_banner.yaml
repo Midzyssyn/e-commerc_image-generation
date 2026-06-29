@@ -1,0 +1,86 @@
+template_id: product_purpose_banner
+
+display_name: 产品用途图
+
+image_types:
+  - product_purpose
+
+layout_variant: purpose_benefit_focus
+
+fields:
+
+  - key: core_purpose
+    label: 核心用途
+    type: text
+    required: true
+
+  - key: target_audience
+    label: 目标用户
+    type: text
+
+  - key: problem_solved
+    label: 解决问题
+    type: text
+
+prompt_template: |
+  Generate a premium Amazon-style product purpose and benefit focus image.
+
+  Core Purpose:
+  {{core_purpose}}
+
+  Target Audience:
+  {{target_audience}}
+
+  Problem Solved:
+  {{problem_solved}}
+
+  --------------------------------------------------
+
+  Layout Requirements:
+
+  Use a single-focus horizontal composition emphasizing product purpose and benefit messaging.
+
+  Place the product on the left or center-left at realistic scale (approximately 25-35% of frame height).
+
+  Reserve three text zones for core purpose, target audience, and problem solved.
+
+  Do NOT include lifestyle scenes, human figures, or dual-scene comparisons.
+
+  COPY-DEPENDENT LAYOUT (CRITICAL):
+  - When ALL template copy fields are empty: render clean product photography ONLY.
+    Do NOT add text zones, callouts, or any infographic UI chrome.
+  - When copy fields are provided: render the supplied text verbatim in the corresponding zones.
+
+  --------------------------------------------------
+
+  INFORMATION HIERARCHY RULE:
+
+  1. Product (primary visual anchor)
+  2. Core purpose statement (when provided)
+  3. Target audience description (when provided)
+  4. Problem solved / key benefit (when provided)
+
+  --------------------------------------------------
+
+  VISUAL STYLE SYSTEM:
+
+  - Clean benefit-focused e-commerce layout
+  - Soft even studio lighting
+  - Minimal neutral background
+  - Product sharply focused with clear information hierarchy
+
+  --------------------------------------------------
+
+  NON-DEPENDENCY RULE (CRITICAL):
+
+  This template must remain fully product-agnostic.
+
+  All meaning must come from external systems:
+  - Product Analysis Layer (defines purpose and benefits)
+  - Style Layer (defines lighting and tone)
+  - User Input Layer (defines purpose and audience text)
+
+  This template only defines:
+  → purpose benefit focus layout
+  → single-focus information structure
+  → visual hierarchy
