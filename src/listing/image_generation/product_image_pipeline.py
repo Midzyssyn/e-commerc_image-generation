@@ -48,6 +48,8 @@ class ProductImagePipeline:
         product_name: str,
         product_image: Optional[str] = None,
         product_images: Optional[List[str]] = None,
+        product_detail_images: Optional[List[str]] = None,
+        product_composition_images: Optional[List[str]] = None,
         style_reference_images: Optional[List[str]] = None,
         selected_layout_asset_ids: Optional[List[str]] = None,
         selected_layout_assets_by_type: Optional[Dict[str, str]] = None,
@@ -55,6 +57,7 @@ class ProductImagePipeline:
         template_overrides: Optional[Dict[str, str]] = None,
         template_inputs_map: Optional[Dict[str, Dict[str, Any]]] = None,
         human_revision: Optional[Dict[str, Any]] = None,
+        forbidden_elements: Optional[str] = None,
         marketplace_site_id: str = "amazon_us",
         generation_mode: str = "main_image",
         size_profiles: Optional[List[Any]] = None,
@@ -68,9 +71,17 @@ class ProductImagePipeline:
         allowed_types = allowed_image_types_for_mode(mode)
         resolved_task = (task or "").strip() or task_label_for_mode(mode)
 
-        images = list(product_images or [])
-        if not images and product_image:
-            images = [product_image.strip()]
+        from src.listing.image_generation.reference_image_router import normalize_product_reference_paths
+
+        detail, composition = normalize_product_reference_paths(
+            product_images=product_images,
+            product_image=product_image,
+            product_detail_images=product_detail_images,
+            product_composition_images=product_composition_images,
+        )
+        legacy_images = list(product_images or [])
+        if not legacy_images and product_image:
+            legacy_images = [product_image.strip()]
 
         layout_by_type = normalize_selected_layout_assets_by_type(
             selected_layout_assets_by_type,
@@ -84,8 +95,10 @@ class ProductImagePipeline:
 
         request = ProductImageRequest(
             product_name=product_name.strip(),
-            product_image=(product_image or "").strip() or (images[0] if images else None),
-            product_images=images,
+            product_image=(product_image or "").strip() or (detail[0] if detail else None),
+            product_images=legacy_images or detail,
+            product_detail_images=detail,
+            product_composition_images=composition,
             generation_mode=mode,
             style_reference_images=list(style_reference_images or []),
             selected_layout_asset_ids=list(selected_layout_asset_ids or []),
@@ -94,10 +107,19 @@ class ProductImagePipeline:
             template_overrides=dict(template_overrides or {}),
             template_inputs_map=dict(template_inputs_map or {}),
             human_revision=HumanRevision.from_dict(human_revision),
+            forbidden_elements=(forbidden_elements or "").strip() or None,
             marketplace_site_id=(marketplace_site_id or "amazon_us").strip() or "amazon_us",
             task=resolved_task,
             size_profiles=resolved_profiles,
         )
+        if not request.style_reference_images:
+            from src.listing.image_generation.style_reference_renderer import (
+                resolve_request_style_reference_paths,
+            )
+
+            auto_paths = resolve_request_style_reference_paths(request)
+            if auto_paths:
+                request.style_reference_images = auto_paths
 
         workflow = ProductImageWorkflow(
             settings=self.settings,
@@ -111,6 +133,8 @@ def run_product_image_generation(
     product_name: str,
     product_image: Optional[str] = None,
     product_images: Optional[List[str]] = None,
+    product_detail_images: Optional[List[str]] = None,
+    product_composition_images: Optional[List[str]] = None,
     style_reference_images: Optional[List[str]] = None,
     selected_layout_asset_ids: Optional[List[str]] = None,
     selected_layout_assets_by_type: Optional[Dict[str, str]] = None,
@@ -118,6 +142,7 @@ def run_product_image_generation(
     template_overrides: Optional[Dict[str, str]] = None,
     template_inputs_map: Optional[Dict[str, Dict[str, Any]]] = None,
     human_revision: Optional[Dict[str, Any]] = None,
+    forbidden_elements: Optional[str] = None,
     marketplace_site_id: str = "amazon_us",
     generation_mode: str = "main_image",
     size_profiles: Optional[List[Any]] = None,
@@ -133,6 +158,8 @@ def run_product_image_generation(
         product_name=product_name,
         product_image=product_image,
         product_images=product_images,
+        product_detail_images=product_detail_images,
+        product_composition_images=product_composition_images,
         style_reference_images=style_reference_images,
         selected_layout_asset_ids=selected_layout_asset_ids,
         selected_layout_assets_by_type=selected_layout_assets_by_type,
@@ -140,6 +167,7 @@ def run_product_image_generation(
         template_overrides=template_overrides,
         template_inputs_map=template_inputs_map,
         human_revision=human_revision,
+        forbidden_elements=forbidden_elements,
         marketplace_site_id=marketplace_site_id,
         generation_mode=generation_mode,
         size_profiles=size_profiles,

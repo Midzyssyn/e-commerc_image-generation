@@ -9,6 +9,13 @@ from src.listing.image_generation.dto import TemplateField
 COPY_SECTION_HEADER = "ON-IMAGE TEXT / COPY REQUIREMENTS (MUST RENDER VERBATIM):"
 NO_COPY_SECTION_HEADER = "ON-IMAGE TEXT PROHIBITION (CRITICAL):"
 NO_COPY_MARKER = "No user copy fields were provided"
+COPY_READABILITY_MARKER = "TEXT READABILITY (CRITICAL)"
+COPY_READABILITY_LINE = (
+    f"- {COPY_READABILITY_MARKER}: Each on-image text must sit on a clean, "
+    "uncluttered background; do NOT place text over products, props, hands, "
+    "or busy scene elements; ensure high contrast and full readability."
+)
+LANGUAGE_LOCK_HEADER = "TEXT LANGUAGE LOCK (CRITICAL):"
 
 
 def _format_field_value(value: Any) -> str:
@@ -55,9 +62,31 @@ def format_no_copy_section() -> str:
     )
 
 
+def format_language_lock_section(on_image_copy_language: str) -> str:
+    """Hard constraint for on-image script/language at generation time."""
+    language = (on_image_copy_language or "English").strip() or "English"
+    return "\n".join(
+        [
+            LANGUAGE_LOCK_HEADER,
+            f"- All on-image text MUST be in {language} only.",
+            (
+                f"- Do NOT render Japanese, Chinese, or other scripts unless "
+                f"{language} explicitly requires them."
+            ),
+            (
+                "- When editing from a previous canvas, replace ALL on-image text "
+                "with ON-IMAGE TEXT verbatim; do NOT preserve text from the canvas "
+                "when the language or wording conflicts."
+            ),
+        ]
+    )
+
+
 def format_user_copy_section(
     template_inputs: Dict[str, Any],
     fields: List[TemplateField],
+    *,
+    on_image_copy_language: str = "",
 ) -> str:
     """Build mandatory ON-IMAGE TEXT block from non-empty user template_inputs."""
     if not fields:
@@ -72,18 +101,27 @@ def format_user_copy_section(
     if not lines:
         return ""
 
+    lines.append(COPY_READABILITY_LINE)
+    if (on_image_copy_language or "").strip():
+        lines.append(format_language_lock_section(on_image_copy_language))
     return COPY_SECTION_HEADER + "\n" + "\n".join(lines)
 
 
 def build_copy_section(
     template_inputs: Dict[str, Any],
     fields: List[TemplateField],
+    *,
+    on_image_copy_language: str = "",
 ) -> str:
     """Return positive copy block when user provided copy, else prohibition block."""
     if not fields:
         return ""
     if has_user_copy(template_inputs, fields):
-        return format_user_copy_section(template_inputs, fields)
+        return format_user_copy_section(
+            template_inputs,
+            fields,
+            on_image_copy_language=on_image_copy_language,
+        )
     return format_no_copy_section()
 
 
@@ -139,15 +177,24 @@ def append_copy_rule_to_prompt(
     prompt: str,
     template_inputs: Dict[str, Any],
     fields: List[TemplateField],
+    *,
+    on_image_copy_language: str = "",
 ) -> str:
     """Append copy or no-copy block at end of final prompt before image generation."""
     if not fields:
         return (prompt or "").strip()
-    block = build_copy_section(template_inputs, fields)
+    block = build_copy_section(
+        template_inputs,
+        fields,
+        on_image_copy_language=on_image_copy_language,
+    )
     if not block:
         return (prompt or "").strip()
     base = (prompt or "").strip()
     if _copy_already_present(base, template_inputs, fields):
+        if (on_image_copy_language or "").strip() and LANGUAGE_LOCK_HEADER not in base:
+            lock = format_language_lock_section(on_image_copy_language)
+            return f"{base}\n\n{lock}"
         return base
     if not base:
         return block

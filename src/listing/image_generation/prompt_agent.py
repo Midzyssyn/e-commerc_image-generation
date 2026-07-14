@@ -86,11 +86,8 @@ class PromptAgent:
         *,
         style_profile: Optional[StyleProfile] = None,
         template_type: str = "",
-        layout_variant: str = "",
         template_inputs: Optional[Dict[str, Any]] = None,
         rendered_template_prompt: str = "",
-        effective_layout_rules: str = "",
-        layout_reference_brief: str = "",
         template_fields: Optional[List[TemplateField]] = None,
         persona: str = "",
         scene: str = "",
@@ -98,6 +95,8 @@ class PromptAgent:
         plan_description: str = "",
         visual_identity_brief: str = "",
         human_revision_notes: str = "",
+        forbidden_elements: str = "",
+        reference_mode: str = "detail",
         marketplace_site_id: str = "amazon_us",
     ) -> PromptAgentResult:
         identity = visual_identity_brief or product_analysis.visual_identity_brief
@@ -112,17 +111,15 @@ class PromptAgent:
             "visual_identity_brief": identity,
             "style_profile": profile.to_dict(),
             "template_type": template_type,
-            "layout_variant": layout_variant,
             "template_inputs": inputs,
             "rendered_template_prompt": rendered_template_prompt,
-            "effective_layout_rules": (effective_layout_rules or "").strip(),
-            "layout_reference_brief": (layout_reference_brief or "").strip(),
-            "layout_overrides_template": bool((layout_reference_brief or "").strip()),
             "persona": persona,
             "scene": scene,
             "image_type": image_type,
             "plan_description": plan_description,
             "human_revision_notes": (human_revision_notes or "").strip(),
+            "forbidden_elements": (forbidden_elements or "").strip(),
+            "reference_mode": (reference_mode or "detail").strip(),
         }
         user_content = f"{self._prompt_template}\n{json.dumps(context, ensure_ascii=False, indent=2)}"
 

@@ -1,4 +1,4 @@
-"""Tests for ImageGenerationTool API canvas + crop pipeline."""
+"""Tests for ImageGenerationTool API canvas + fit/pad pipeline."""
 
 from __future__ import annotations
 
@@ -27,12 +27,12 @@ def mock_settings():
     img_cfg.provider = "gpt_image"
     img_cfg.model = "doubao-seedream-4-0"
     img_cfg.size = "1920x1920"
-    img_cfg.seedream_min_pixels = 921_600
+    img_cfg.seedream_min_pixels = 3_686_400
     settings.image_generation = img_cfg
     return settings
 
 
-def test_tool_uses_api_size_and_crops_to_target(tmp_path, mock_settings):
+def test_tool_uses_api_size_and_fits_to_target(tmp_path, mock_settings):
     api_w, api_h, api_size, needs_crop = resolve_api_canvas(1464, 600)
     assert needs_crop is True
 
@@ -68,10 +68,14 @@ def test_tool_uses_api_size_and_crops_to_target(tmp_path, mock_settings):
     assert result.file_path == str(out_path)
 
 
-def test_tool_no_crop_when_target_meets_min(tmp_path, mock_settings):
+def test_tool_scales_up_and_fits_1536x864(tmp_path, mock_settings):
+    api_w, api_h, api_size, needs_crop = resolve_api_canvas(1536, 864)
+    assert needs_crop is True
+    assert api_size == "2560x1440"
+
     mock_provider = MagicMock()
     mock_provider.generate_image.return_value = ImageGenerationResponse(
-        image_bytes=_make_png(1536, 864),
+        image_bytes=_make_png(api_w, api_h),
         mime_type="image/png",
         provider="gpt_image",
         model="seedream",
@@ -90,5 +94,10 @@ def test_tool_no_crop_when_target_meets_min(tmp_path, mock_settings):
     mock_provider.generate_image.assert_called_once_with(
         prompt="main image",
         reference_images=[(b"ref", "image/png")],
-        size="1536x864",
+        size="2560x1440",
     )
+
+    out_path = tmp_path / "white_bg_1.png"
+    assert out_path.exists()
+    with Image.open(out_path) as img:
+        assert img.size == (1536, 864)

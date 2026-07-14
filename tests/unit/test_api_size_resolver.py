@@ -28,12 +28,15 @@ def test_970x600_meets_min_pixels():
     assert needs_crop is True
 
 
-def test_1536x864_no_crop_when_already_valid():
+def test_1536x864_scales_up_for_seedream_45():
     api_w, api_h, api_size, needs_crop = resolve_api_canvas(1536, 864)
-    assert api_w == 1536
-    assert api_h == 864
-    assert api_size == "1536x864"
-    assert needs_crop is False
+    assert api_w * api_h >= DEFAULT_SEEDREAM_MIN_PIXELS
+    assert api_w >= 1536
+    assert api_h >= 864
+    assert api_w == 2560
+    assert api_h == 1440
+    assert api_size == "2560x1440"
+    assert needs_crop is True
 
 
 def test_dimensions_aligned_to_eight():

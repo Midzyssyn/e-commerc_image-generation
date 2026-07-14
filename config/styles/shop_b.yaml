@@ -11,3 +11,15 @@ keywords:
   - wabi-sabi
   - serene
   - natural wood
+palette:
+  - "#FAF8F5"
+  - "#E8DFD0"
+  - "#8B7355"
+  - "#3D3D3D"
+  - "#A8B5A0"
+  - "#C4A882"
+style_reference:
+  title: Japanese zen style
+  typography: Clean sans editorial
+  material: Tactile surfaces and refined textures
+  density: minimal

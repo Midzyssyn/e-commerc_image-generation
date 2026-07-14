@@ -1,0 +1,3 @@
+# Dashboard login (shared password + per-operator code).
+# Override password with env DASHBOARD_PASSWORD when needed.
+shared_password: "3799"

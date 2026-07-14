@@ -199,6 +199,7 @@ class IngestionPipeline:
         file_path: str,
         trace: Optional[TraceContext] = None,
         on_progress: Optional[Callable[[str, int, int], None]] = None,
+        logical_name: Optional[str] = None,
     ) -> PipelineResult:
         """Execute the full ingestion pipeline on a file.
         
@@ -209,6 +210,7 @@ class IngestionPipeline:
                 invoked when each pipeline stage completes.  *current* is
                 the 1-based index of the completed stage; *total* is the
                 number of stages (currently 6).
+            logical_name: Optional user-facing name (e.g. original upload filename).
         
         Returns:
             PipelineResult with success status and statistics
@@ -247,6 +249,16 @@ class IngestionPipeline:
             
             stages["integrity"] = {"file_hash": file_hash, "skipped": False}
             logger.info("  ✓ File needs processing")
+
+            chunk_ids_to_remove: List[str] = []
+            if self.force:
+                chunk_ids_to_remove = self._get_existing_chunk_ids(file_hash)
+                if chunk_ids_to_remove:
+                    logger.info(
+                        "  Force reprocess: removing %d existing chunks",
+                        len(chunk_ids_to_remove),
+                    )
+                    self._purge_existing_chunks(file_hash, chunk_ids_to_remove)
             
             # ─────────────────────────────────────────────────────────────
             # Stage 2: Document Loading
@@ -448,7 +460,7 @@ class IngestionPipeline:
             self.bm25_indexer.add_documents(
                 sparse_stats,
                 collection=self.collection,
-                doc_id=document.id,
+                chunk_ids_to_remove=chunk_ids_to_remove or None,
                 trace=trace,
             )
             logger.info(f"      Index built for {len(sparse_stats)} documents")
@@ -520,7 +532,12 @@ class IngestionPipeline:
             # ─────────────────────────────────────────────────────────────
             # Mark Success
             # ─────────────────────────────────────────────────────────────
-            self.integrity_checker.mark_success(file_hash, str(file_path), self.collection)
+            self.integrity_checker.mark_success(
+                file_hash,
+                str(file_path),
+                self.collection,
+                logical_name=logical_name,
+            )
             
             logger.info("\n" + "=" * 60)
             logger.info("✅ Pipeline completed successfully!")
@@ -554,6 +571,42 @@ class IngestionPipeline:
     def close(self) -> None:
         """Clean up resources."""
         self.image_storage.close()
+
+    def _get_existing_chunk_ids(self, file_hash: str) -> List[str]:
+        """Return Chroma vector IDs already stored for a document hash."""
+        try:
+            results = self.vector_upserter.vector_store.collection.get(
+                where={"doc_hash": file_hash},
+                include=[],
+            )
+            return list(results.get("ids") or [])
+        except Exception:
+            return []
+
+    def _purge_existing_chunks(
+        self,
+        file_hash: str,
+        chunk_ids: List[str],
+    ) -> None:
+        """Remove prior vectors/BM25 postings before a forced re-ingest."""
+        try:
+            self.vector_upserter.vector_store.delete_by_metadata(
+                {"doc_hash": file_hash}
+            )
+        except Exception as exc:
+            logger.warning("Force reprocess Chroma purge failed: %s", exc)
+
+        try:
+            self.bm25_indexer.remove_chunks(chunk_ids, self.collection)
+        except Exception as exc:
+            logger.warning("Force reprocess BM25 purge failed: %s", exc)
+
+        try:
+            images = self.image_storage.list_images(doc_hash=file_hash)
+            for img in images:
+                self.image_storage.delete_image(img["image_id"])
+        except Exception as exc:
+            logger.warning("Force reprocess image purge failed: %s", exc)
 
 
 def run_pipeline(

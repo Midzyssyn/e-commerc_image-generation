@@ -248,7 +248,7 @@ def resolve_effective_layout_rules(
     rendered_prompt: str,
     layout_reference_brief: str,
 ) -> tuple[str, str]:
-    """Return (effective_layout_rules, template_copy_context) for PromptAgent."""
+    """Return (layout_rules_for_display, template_copy_context) for PromptAgent."""
     brief = sanitize_layout_rules_text((layout_reference_brief or "").strip())
     rendered = (rendered_prompt or "").strip()
     if brief:

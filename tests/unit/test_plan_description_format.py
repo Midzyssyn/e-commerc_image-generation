@@ -4,7 +4,9 @@ from __future__ import annotations
 
 from src.listing.image_generation.plan_description_format import (
     DESCRIPTION_SECTIONS,
+    apply_layout_brief_to_description,
     compose_plan_description,
+    layout_brief_for_subject_position,
     migrate_plan_description_labels,
     normalize_plan_description,
     parse_plan_description,
@@ -143,3 +145,31 @@ class TestStripPixelDimensions:
         assert "1464" not in result
         assert "产品居中" in result
         assert "宽版光线" in result
+
+
+class TestApplyLayoutBriefToDescription:
+    def test_injects_layout_into_subject_position(self) -> None:
+        layout_brief = (
+            "布局要求：\n\n"
+            "横版左右分屏，展示同一产品在两种不同运用环境中的使用方式。\n\n"
+            "ON-IMAGE 文案策略（关键）：\n"
+            "- 禁止编造占位文案。"
+        )
+        description = (
+            "【主体位置】\n"
+            "产品居中\n\n"
+            "【氛围】\n"
+            "暖色侧光"
+        )
+        result = apply_layout_brief_to_description(description, layout_brief)
+        assert "【主体位置】" in result
+        assert "左右分屏" in result
+        assert "ON-IMAGE" not in result
+        assert "【氛围】\n暖色侧光" in result
+
+    def test_layout_brief_for_subject_position_strips_policy_and_prefix(self) -> None:
+        layout_brief = "布局要求：\n\n编辑风单场景构图。\n\nON-IMAGE 文案策略（关键）：\n- 禁止占位"
+        cleaned = layout_brief_for_subject_position(layout_brief)
+        assert cleaned == "编辑风单场景构图。"
+        assert "布局要求" not in cleaned
+        assert "ON-IMAGE" not in cleaned

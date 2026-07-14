@@ -82,6 +82,12 @@ def parse_args() -> argparse.Namespace:
         action="store_true",
         help="Force re-processing even if file was previously ingested"
     )
+
+    parser.add_argument(
+        "--replace", "-r",
+        action="store_true",
+        help="Replace an existing document with the same filename in the collection before ingesting",
+    )
     
     parser.add_argument(
         "--config",
@@ -236,6 +242,7 @@ def main() -> int:
     print(f"\n[INFO] Initializing pipeline...")
     print(f"   Collection: {args.collection}")
     print(f"   Force: {args.force}")
+    print(f"   Replace same name: {args.replace}")
     
     try:
         pipeline = IngestionPipeline(
@@ -254,13 +261,36 @@ def main() -> int:
     
     collector = TraceCollector()
 
+    replace_svc = None
+    if args.replace:
+        from src.observability.dashboard.services.data_service import DataService
+        replace_svc = DataService()
+
     for i, file_path in enumerate(files, 1):
         print(f"\n[{i}/{len(files)}] Processing: {file_path}")
         
         try:
+            if replace_svc is not None:
+                logical_name = file_path.name
+                existing = replace_svc.find_by_logical_name(
+                    logical_name,
+                    args.collection,
+                )
+                if existing:
+                    print(f"   [REPLACE] Removing existing document: {logical_name}")
+                    replace_svc.delete_document(
+                        source_path=existing["source_path"],
+                        collection=args.collection,
+                        source_hash=existing.get("source_hash"),
+                    )
+
             trace = TraceContext(trace_type="ingestion")
             trace.metadata["source_path"] = str(file_path)
-            result = pipeline.run(str(file_path), trace=trace)
+            result = pipeline.run(
+                str(file_path),
+                trace=trace,
+                logical_name=file_path.name,
+            )
             collector.collect(trace)
             results.append(result)
             

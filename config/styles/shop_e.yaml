@@ -11,3 +11,15 @@ keywords:
   - natural
   - wood
   - airy
+palette:
+  - "#F8FAFC"
+  - "#E8E4DC"
+  - "#94A3B8"
+  - "#334155"
+  - "#A8C5A0"
+  - "#64748B"
+style_reference:
+  title: Nordic natural style
+  typography: Clean sans editorial
+  material: Tactile surfaces and refined textures
+  density: minimal

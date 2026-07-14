@@ -24,7 +24,7 @@ def mock_settings():
     img_cfg.size = "1024x1024"
     img_cfg.output_collection = "product_generation"
     img_cfg.max_concurrency = 1
-    img_cfg.seedream_min_pixels = 921_600
+    img_cfg.seedream_min_pixels = 3_686_400
     settings.image_generation = img_cfg
     return settings
 

@@ -19,7 +19,7 @@ prompt_fragment: |
 
   Comparison table layout: product featured prominently; columns for our product vs alternatives.
 
-  Product 15–25% frame height; comparison grid structure with checkmark/cross icon zones.
+  Product 12–20% frame height; comparison grid structure with checkmark/cross icon zones.
 
   When ALL copy fields are empty: comparison grid structure without text in cells.
 
@@ -28,11 +28,11 @@ prompt_fragment: |
 prompt_fragment_zh: |
   布局要求：
 
-  Amazon A+ 优势对比横幅，横版 A+ 横幅。
+  优势对比横幅，横版 A+ 横幅。
 
   对比表布局：本品突出展示；与竞品/旧款并列对比列。
 
-  产品约占 15–25%；对比网格含勾选/叉号图标区。
+  产品约占 12–20%；对比网格含勾选/叉号图标区。
 
   全部 copy 为空时仅对比结构，单元格无文字。
 

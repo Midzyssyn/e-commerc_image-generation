@@ -11,3 +11,15 @@ keywords:
   - commercial
   - product photography
   - white background
+palette:
+  - "#FFFFFF"
+  - "#FEF3C7"
+  - "#F97316"
+  - "#2563EB"
+  - "#16A34A"
+  - "#111827"
+style_reference:
+  title: Amazon commercial style
+  typography: Clean sans editorial
+  material: Glossy retail panels and color blocks
+  density: rich

@@ -3,23 +3,16 @@
 from __future__ import annotations
 
 import logging
+from dataclasses import replace
 from pathlib import Path
 from typing import List, Optional, Sequence, Tuple
 
 from src.core.settings import Settings, get_image_generation_settings
-from src.listing.image_generation.api_size_resolver import (
-    DEFAULT_SEEDREAM_MIN_PIXELS,
-    resolve_api_canvas,
-)
 from src.listing.image_generation.dto import GeneratedImage
+from src.listing.image_generation.export_processor import ExportProcessor
 from src.listing.image_generation.image_loader import resolve_product_images
-from src.listing.image_generation.image_postprocess import (
-    ImagePostprocessError,
-    center_crop_to_size,
-    center_pad_to_size,
-    fit_and_pad_to_size,
-)
-from src.listing.image_generation.slot_dimensions import resolve_aplus_content_dimensions
+from src.listing.image_generation.size_models import ImageUsage
+from src.listing.image_generation.size_planner import SizePlanner, apply_pipeline
 from src.listing.image_generation.providers.image_provider_factory import ImageProviderFactory
 
 logger = logging.getLogger(__name__)
@@ -37,19 +30,6 @@ def _parse_target_size(size: Optional[str], default_size: str) -> Tuple[int, int
     return target_w, target_h
 
 
-def _seedream_min_pixels(settings: Settings) -> int:
-    img_cfg = get_image_generation_settings(settings)
-    if img_cfg is None:
-        return DEFAULT_SEEDREAM_MIN_PIXELS
-    raw = getattr(img_cfg, "seedream_min_pixels", DEFAULT_SEEDREAM_MIN_PIXELS)
-    if isinstance(raw, int):
-        return raw
-    try:
-        return int(raw)
-    except (TypeError, ValueError):
-        return DEFAULT_SEEDREAM_MIN_PIXELS
-
-
 class ImageGenerationTool:
     """Generate and persist product images via configured provider."""
 
@@ -61,6 +41,8 @@ class ImageGenerationTool:
         self._settings = settings
         self._output_dir = output_dir
         self._provider = ImageProviderFactory.create(settings)
+        self._planner = SizePlanner.from_settings(settings)
+        self._export_processor = ExportProcessor()
 
     def generate_image(
         self,
@@ -85,32 +67,35 @@ class ImageGenerationTool:
         img_cfg = get_image_generation_settings(self._settings)
         default_size = img_cfg.size if img_cfg else "1024x1024"
         target_w, target_h = _parse_target_size(size, default_size)
-        min_pixels = _seedream_min_pixels(self._settings)
-        api_w, api_h, api_size, needs_crop = resolve_api_canvas(
+
+        pipeline = self._planner.from_single_size(
             target_w,
             target_h,
-            min_pixels=min_pixels,
+            self._settings,
         )
+        export_plan = replace(pipeline.export_plans[0], output_filename=output_filename)
+        pipeline = replace(pipeline, export_plans=(export_plan,))
 
         response = self._provider.generate_image(
             prompt=prompt,
             reference_images=ref_tuples,
-            size=api_size,
+            size=pipeline.generation.size_param,
         )
 
-        image_bytes = response.image_bytes
-        if needs_crop:
-            image_bytes = center_crop_to_size(image_bytes, target_w, target_h)
+        if pipeline.generation.needs_export:
             logger.info(
-                "Image crop: target %dx%d -> API %s -> delivery %dx%d",
+                "Image fit: target %dx%d -> API %s -> delivery %dx%d",
                 target_w,
                 target_h,
-                api_size,
+                pipeline.generation.size_param,
                 target_w,
                 target_h,
             )
         elif size:
             logger.debug("Image size: target %dx%d matches API canvas", target_w, target_h)
+
+        exported = apply_pipeline(self._export_processor, response.image_bytes, pipeline)
+        image_bytes = exported[output_filename]
 
         self._output_dir.mkdir(parents=True, exist_ok=True)
         out_path = self._output_dir / output_filename
@@ -146,55 +131,46 @@ class ImageGenerationTool:
             resolved_list = resolve_product_images(paths)
             ref_tuples = [(r.data, r.mime_type) for r in resolved_list]
 
-        class _ProfileSize:
-            def __init__(self, width: int, height: int) -> None:
-                self.width = width
-                self.height = height
-
-        profile_sizes = [_ProfileSize(w, h) for _, w, h in targets]
-        content_w, content_h = resolve_aplus_content_dimensions(profile_sizes)
-
-        for _, target_w, target_h in targets:
-            if target_w < content_w or target_h < content_h:
-                raise ImagePostprocessError(
-                    f"交付尺寸 {target_w}x{target_h} 小于内容画布 {content_w}x{content_h}，"
-                    "请确保较小尺寸为 min(宽)×min(高)"
-                )
-
-        min_pixels = _seedream_min_pixels(self._settings)
-        api_w, api_h, api_size, needs_crop = resolve_api_canvas(
-            content_w,
-            content_h,
-            min_pixels=min_pixels,
+        pipeline = self._planner.from_multi_targets(
+            [(filename, w, h) for filename, w, h in targets],
+            self._settings,
+            usage=ImageUsage(mode="aplus", slot=""),
         )
 
+        from src.listing.image_generation.size_models import ExportPlan
+
+        export_plans = tuple(
+            ExportPlan(
+                steps=plan.steps,
+                output_filename=filename,
+                delivery=plan.delivery,
+            )
+            for plan, (filename, _, _) in zip(pipeline.export_plans, targets)
+        )
+        pipeline = replace(pipeline, export_plans=export_plans)
+
+        content_w, content_h = pipeline.delivery.content_canvas or (0, 0)
         response = self._provider.generate_image(
             prompt=prompt,
             reference_images=ref_tuples,
-            size=api_size,
+            size=pipeline.generation.size_param,
         )
 
-        content_bytes = fit_and_pad_to_size(response.image_bytes, content_w, content_h)
-        if api_size != f"{content_w}x{content_h}":
+        if pipeline.generation.size_param != f"{content_w}x{content_h}":
             logger.info(
                 "Image fit: API %s -> content %dx%d (no crop)",
-                api_size,
+                pipeline.generation.size_param,
                 content_w,
                 content_h,
             )
 
+        exported = apply_pipeline(self._export_processor, response.image_bytes, pipeline)
+
         self._output_dir.mkdir(parents=True, exist_ok=True)
         results: List[GeneratedImage] = []
         for output_filename, target_w, target_h in targets:
-            if target_w == content_w and target_h == content_h:
-                delivery_bytes = content_bytes
-            else:
-                delivery_bytes = center_pad_to_size(
-                    content_bytes,
-                    target_w,
-                    target_h,
-                    fill="#FFFFFF",
-                )
+            delivery_bytes = exported[output_filename]
+            if target_w != content_w or target_h != content_h:
                 logger.info(
                     "Image pad: content %dx%d -> delivery %dx%d",
                     content_w,

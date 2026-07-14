@@ -179,7 +179,10 @@ class ImageGenerationSettings:
     base_url: Optional[str] = None
     edit_model: Optional[str] = None  # 参考图编辑生图模型，dall-e-3 不支持 edits 时用 dall-e-2
     max_concurrency: int = 2
-    seedream_min_pixels: int = 921_600
+    seedream_min_pixels: int = 3_686_400
+    watermark: bool = False
+    thinking_mode: bool = True
+    n: int = 1
 
 
 @dataclass(frozen=True)
@@ -235,6 +238,7 @@ class Settings:
             image_gen = _require_mapping(data, "image_generation", "settings")
             raw_concurrency = int(image_gen.get("max_concurrency", 3))
             max_concurrency = max(1, min(raw_concurrency, 10))
+            raw_n = int(image_gen.get("n", 1))
             image_generation_settings = ImageGenerationSettings(
                 provider=_require_str(image_gen, "provider", "image_generation"),
                 model=_require_str(image_gen, "model", "image_generation"),
@@ -244,7 +248,10 @@ class Settings:
                 base_url=image_gen.get("base_url"),
                 edit_model=image_gen.get("edit_model"),
                 max_concurrency=max_concurrency,
-                seedream_min_pixels=int(image_gen.get("seedream_min_pixels", 921_600)),
+                seedream_min_pixels=int(image_gen.get("seedream_min_pixels", 3_686_400)),
+                watermark=bool(image_gen.get("watermark", False)),
+                thinking_mode=bool(image_gen.get("thinking_mode", True)),
+                n=max(1, min(raw_n, 4)),
             )
 
         vision_llm_settings = None

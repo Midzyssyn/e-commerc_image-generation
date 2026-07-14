@@ -59,7 +59,8 @@ class FileIntegrityChecker(ABC):
         self, 
         file_hash: str, 
         file_path: str, 
-        collection: Optional[str] = None
+        collection: Optional[str] = None,
+        logical_name: Optional[str] = None,
     ) -> None:
         """Mark file as successfully processed.
         
@@ -67,6 +68,7 @@ class FileIntegrityChecker(ABC):
             file_hash: SHA256 hash of the file.
             file_path: Original file path (for tracking).
             collection: Optional collection/namespace identifier.
+            logical_name: Optional user-facing document name (e.g. upload filename).
             
         Raises:
             RuntimeError: If database operation fails.
@@ -119,7 +121,7 @@ class FileIntegrityChecker(ABC):
 
         Returns:
             List of dicts with keys: file_hash, file_path, collection,
-            processed_at, updated_at.
+            logical_name, processed_at, updated_at.
         """
         pass
 
@@ -136,6 +138,7 @@ class SQLiteIntegrityChecker(FileIntegrityChecker):
             file_path TEXT NOT NULL,
             status TEXT NOT NULL,  -- 'success' or 'failed'
             collection TEXT,
+            logical_name TEXT,
             error_msg TEXT,
             processed_at TEXT NOT NULL,
             updated_at TEXT NOT NULL
@@ -187,6 +190,7 @@ class SQLiteIntegrityChecker(FileIntegrityChecker):
                     file_path TEXT NOT NULL,
                     status TEXT NOT NULL,
                     collection TEXT,
+                    logical_name TEXT,
                     error_msg TEXT,
                     processed_at TEXT NOT NULL,
                     updated_at TEXT NOT NULL
@@ -198,10 +202,22 @@ class SQLiteIntegrityChecker(FileIntegrityChecker):
                 CREATE INDEX IF NOT EXISTS idx_status 
                 ON ingestion_history(status)
             """)
+
+            self._migrate_schema(conn)
             
             conn.commit()
         finally:
             conn.close()
+
+    @staticmethod
+    def _migrate_schema(conn: sqlite3.Connection) -> None:
+        """Apply lightweight schema migrations for existing databases."""
+        cursor = conn.execute("PRAGMA table_info(ingestion_history)")
+        columns = {row[1] for row in cursor.fetchall()}
+        if "logical_name" not in columns:
+            conn.execute(
+                "ALTER TABLE ingestion_history ADD COLUMN logical_name TEXT"
+            )
     
     def compute_sha256(self, file_path: str) -> str:
         """Compute SHA256 hash of file using chunked reading.
@@ -271,7 +287,8 @@ class SQLiteIntegrityChecker(FileIntegrityChecker):
         self, 
         file_hash: str, 
         file_path: str, 
-        collection: Optional[str] = None
+        collection: Optional[str] = None,
+        logical_name: Optional[str] = None,
     ) -> None:
         """Mark file as successfully processed.
         
@@ -281,11 +298,13 @@ class SQLiteIntegrityChecker(FileIntegrityChecker):
             file_hash: SHA256 hash of the file.
             file_path: Original file path (for tracking).
             collection: Optional collection/namespace identifier.
+            logical_name: Optional user-facing document name.
             
         Raises:
             RuntimeError: If database operation fails.
         """
         now = datetime.now(timezone.utc).isoformat()
+        effective_logical_name = (logical_name or "").strip() or None
         
         conn = sqlite3.connect(self.db_path)
         try:
@@ -303,17 +322,18 @@ class SQLiteIntegrityChecker(FileIntegrityChecker):
                     SET file_path = ?,
                         status = 'success',
                         collection = ?,
+                        logical_name = ?,
                         error_msg = NULL,
                         updated_at = ?
                     WHERE file_hash = ?
-                """, (file_path, collection, now, file_hash))
+                """, (file_path, collection, effective_logical_name, now, file_hash))
             else:
                 # Insert new record
                 conn.execute("""
                     INSERT INTO ingestion_history 
-                    (file_hash, file_path, status, collection, error_msg, processed_at, updated_at)
-                    VALUES (?, ?, 'success', ?, NULL, ?, ?)
-                """, (file_hash, file_path, collection, now, now))
+                    (file_hash, file_path, status, collection, logical_name, error_msg, processed_at, updated_at)
+                    VALUES (?, ?, 'success', ?, ?, NULL, ?, ?)
+                """, (file_hash, file_path, collection, effective_logical_name, now, now))
             
             conn.commit()
         except sqlite3.Error as e:
@@ -406,13 +426,14 @@ class SQLiteIntegrityChecker(FileIntegrityChecker):
 
         Returns:
             List of dicts with keys: file_hash, file_path, collection,
-            processed_at, updated_at.
+            logical_name, processed_at, updated_at.
         """
         conn = sqlite3.connect(self.db_path)
         conn.row_factory = sqlite3.Row
         try:
             query = (
-                "SELECT file_hash, file_path, collection, processed_at, updated_at "
+                "SELECT file_hash, file_path, collection, logical_name, "
+                "processed_at, updated_at "
                 "FROM ingestion_history WHERE status = 'success'"
             )
             params: list[str] = []

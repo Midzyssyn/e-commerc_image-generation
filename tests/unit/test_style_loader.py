@@ -40,7 +40,29 @@ class TestStyleLoader:
         assert "premium soft light" in profile.lighting
         assert "clean even daylight" in profile.lighting
         assert profile.color_palette
+        assert "C1 background" in profile.color_palette
+        assert len(profile.palette_hex) == 6
         assert profile.mood
+
+    def test_merge_styles_with_edit_state_overrides_palette(self) -> None:
+        from src.listing.image_generation.dto import StyleReferenceEditState
+        from src.listing.image_generation.style_loader import merge_styles_with_edit_state
+
+        edit_state = StyleReferenceEditState(
+            palette=[
+                "#111111",
+                "#222222",
+                "#333333",
+                "#444444",
+                "#555555",
+                "#666666",
+            ],
+            lighting="Custom lighting direction",
+        )
+        profile = merge_styles_with_edit_state(["amazon"], edit_state)
+        assert profile.palette_hex[0] == "#111111"
+        assert "C1 background #111111" in profile.color_palette
+        assert profile.lighting == "Custom lighting direction"
 
     def test_merge_styles_empty_returns_empty_profile(self) -> None:
         profile = merge_styles([])

@@ -61,6 +61,8 @@ prompt_template: |
   - Add horizontal and vertical dimension lines with arrow heads
   - Place measurement values adjacent to each line using supplied text verbatim
   - Include unit label when unit field is provided
+  - Height/vertical labels on vertical lines only; Width/Depth/Length on horizontal lines only
+  - Each label exactly once; no axis swap, duplicate numbers, or extra headlines
 
   3. REFERENCE OBJECT ZONE
   When reference_object is provided, include the specified reference for scale comparison.

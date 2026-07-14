@@ -1,12 +1,14 @@
-"""Helpers for gray Chinese reference hints under foreign template copy fields."""
+"""Helpers for Chinese reference captions under foreign template copy fields."""
 
 from __future__ import annotations
 
-from typing import Any
+import hashlib
+from typing import Any, Callable, Dict, List, Optional
 
 from src.listing.image_generation.dto import TemplateField
 
 _ZH_HINT_FIELD_TYPES = frozenset({"text", "list", "select"})
+_ZH_CAPTION_PREFIX = "中文对照："
 
 
 def is_zh_hint_eligible_field(field: TemplateField) -> bool:
@@ -30,19 +32,42 @@ def should_show_template_copy_zh_hint(
     *,
     field_type: str,
     language_code: str,
-    baseline: Any,
     current: Any,
     zh_hint: str,
+    baseline: Any = None,
 ) -> bool:
-    if (language_code or "").strip().lower() == "zh":
-        return False
+    """Return True when a Chinese caption should appear under the foreign copy field."""
+    del baseline
     if (field_type or "text").strip().lower() not in _ZH_HINT_FIELD_TYPES:
         return False
-    if not normalize_template_field_value(zh_hint):
+    normalized_zh = normalize_template_field_value(zh_hint)
+    if not normalized_zh:
         return False
-    if not normalize_template_field_value(baseline):
+    normalized_current = normalize_template_field_value(current)
+    if not normalized_current:
         return False
-    return field_value_unchanged(baseline, current)
+    if (language_code or "").strip().lower() == "zh":
+        return normalized_zh != normalized_current
+    return True
+
+
+def resolve_template_copy_zh_caption(
+    *,
+    field_type: str,
+    language_code: str,
+    current: Any,
+    zh_hint: str,
+) -> str:
+    """Return full caption text or empty string when caption should be hidden."""
+    if not should_show_template_copy_zh_hint(
+        field_type=field_type,
+        language_code=language_code,
+        current=current,
+        zh_hint=zh_hint,
+    ):
+        return ""
+    normalized_zh = normalize_template_field_value(zh_hint)
+    return f"{_ZH_CAPTION_PREFIX}{normalized_zh}"
 
 
 def extract_zh_hints_map(
@@ -71,10 +96,67 @@ def extract_zh_hints_map(
         }
         slot_hints: dict[str, str] = {}
         for key in eligible_keys:
+            current = slot_inputs.get(key)
+            if not normalize_template_field_value(current):
+                continue
             zh = normalize_template_field_value(raw_slot.get(key))
             if zh:
                 slot_hints[key] = zh
         if slot_hints:
             hints_map[image_type] = slot_hints
 
+    return hints_map
+
+
+def _field_translate_cache_key(image_type: str, field_key: str, source: str) -> str:
+    digest = hashlib.sha256(source.encode("utf-8")).hexdigest()[:16]
+    return f"{image_type}:{field_key}:{digest}"
+
+
+def ensure_zh_hints_for_slot(
+    image_type: str,
+    slot_inputs: Dict[str, Any],
+    hints_map: Dict[str, Dict[str, str]],
+    fields: List[TemplateField],
+    language_code: str,
+    *,
+    translate_fn: Optional[Callable[[str, str], str]] = None,
+    cache: Optional[Dict[str, str]] = None,
+) -> Dict[str, Dict[str, str]]:
+    """Fill missing Chinese captions for non-empty copy fields (e.g. after history restore)."""
+    updated = {image_type: dict(hints_map.get(image_type) or {})}
+    slot_hints = updated[image_type]
+    is_chinese_site = (language_code or "").strip().lower() == "zh"
+
+    for field in fields:
+        if not is_zh_hint_eligible_field(field):
+            continue
+        current = slot_inputs.get(field.key)
+        if not normalize_template_field_value(current):
+            continue
+        if normalize_template_field_value(slot_hints.get(field.key)):
+            continue
+
+        if is_chinese_site:
+            slot_hints[field.key] = normalize_template_field_value(current)
+            continue
+
+        if translate_fn is None:
+            continue
+
+        source = normalize_template_field_value(current).replace("，", ", ")
+        cache_key = _field_translate_cache_key(image_type, field.key, source)
+        if cache is not None and cache_key in cache:
+            translated = cache[cache_key]
+        else:
+            translated = translate_fn(source, field.label or field.key)
+            if cache is not None and translated:
+                cache[cache_key] = translated
+        if translated:
+            slot_hints[field.key] = normalize_template_field_value(translated)
+
+    if slot_hints:
+        merged = dict(hints_map)
+        merged[image_type] = slot_hints
+        return merged
     return hints_map

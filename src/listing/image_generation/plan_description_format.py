@@ -35,6 +35,8 @@ _LEGACY_LABEL_MIGRATIONS: tuple[tuple[str, str], ...] = (
 
 _SECTION_HEADER_RE = re.compile(r"^【([^】]+)】\s*$")
 _PIXEL_DIM_RE = re.compile(r"\d+\s*[×xX]\s*\d+")
+_ON_IMAGE_POLICY_RE = re.compile(r"ON-IMAGE[\s\S]*$", re.IGNORECASE)
+_LAYOUT_REQUIREMENTS_PREFIX_RE = re.compile(r"^布局要求：?\s*", re.MULTILINE)
 
 
 def strip_pixel_dimensions(text: str) -> str:
@@ -144,3 +146,28 @@ def normalize_plan_description(text: str) -> str:
 def sanitize_plan_description(text: str) -> str:
     """Normalize structure and remove pixel dimensions from all sections."""
     return normalize_plan_description(text)
+
+
+def layout_brief_for_subject_position(layout_brief_zh: str) -> str:
+    """Extract operator-facing composition text from a layout DSL brief."""
+    text = strip_pixel_dimensions((layout_brief_zh or "").strip())
+    if not text:
+        return ""
+    text = _ON_IMAGE_POLICY_RE.sub("", text).strip()
+    text = _LAYOUT_REQUIREMENTS_PREFIX_RE.sub("", text).strip()
+    return re.sub(r"\n{3,}", "\n\n", text).strip()
+
+
+def apply_layout_brief_to_description(description: str, layout_brief_zh: str) -> str:
+    """Merge layout reference brief into the 【主体位置】 section of a plan description."""
+    layout_text = layout_brief_for_subject_position(layout_brief_zh)
+    if not layout_text:
+        return sanitize_plan_description(description)
+
+    sections = parse_plan_description(description)
+    existing = str(sections.get("subject_position") or "").strip()
+    if existing and existing not in layout_text and layout_text not in existing:
+        sections["subject_position"] = f"{layout_text}\n\n{existing}"
+    else:
+        sections["subject_position"] = layout_text
+    return compose_plan_description(_strip_sections(sections))

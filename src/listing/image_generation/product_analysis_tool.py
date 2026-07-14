@@ -44,17 +44,17 @@ PROMPT_PATH = "config/prompts/creative_planning.txt"
 _IMAGE_TYPE_SCALE_HINTS: Dict[str, str] = {
     "white_bg": "60–75%，纯白 #FFFFFF，无 lifestyle 道具/人物",
     "product_dimensions": "40–55%，尺寸标注线布局锚点",
-    "usage_scenario": "12–22%，双环境运用，强调用户动作",
+    "usage_scenario": "10–18%，双环境运用，强调用户动作",
     "features_attributes": "中心 C 位约 35–45%，功能属性信息图",
     "product_material": "中心 + macro 材质标注",
     "operation_steps": "左侧就绪态约 25–35%，分步操作流程",
     "product_purpose": "25–35%，极简背景，无 lifestyle 场景",
-    "product_scene": "12–20%，氛围 lifestyle，人物作比例锚",
+    "product_scene": "10–18%，氛围 lifestyle，人物作比例锚",
     "aplus_brand_story": "20–35%，横版品牌叙事横幅，产品作视觉锚点",
     "aplus_selling_points": "20–32%，横版信息图，核心卖点 callout 网格",
     "aplus_product_details": "25–38%，横版细节特写/部件拆解",
-    "aplus_advantage_comparison": "15–25%，对比表布局，本品与竞品/旧款并列",
-    "aplus_usage_scene": "15–25%，生活方式场景，人物作比例参照",
+    "aplus_advantage_comparison": "12–20%，对比表布局，本品与竞品/旧款并列",
+    "aplus_usage_scene": "12–20%，生活方式场景，人物作比例参照",
     "aplus_operation_steps": "20–30%，分步操作说明横版流程",
 }
 
@@ -204,6 +204,11 @@ class ProductAnalysisTool:
         ]
         if product_info.selling_points:
             lines.append(f"商品信息: {product_info.selling_points}")
+        if product_info.forbidden_elements:
+            lines.append(
+                "禁用元素（所有 image_plan 的背景/场景/道具/人物均不得出现）:\n"
+                f"{product_info.forbidden_elements.strip()}"
+            )
         if visual_notes:
             lines.append(f"参考图视觉身份锁定文档:\n{visual_notes}")
         profile = style_profile or StyleProfile()

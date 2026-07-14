@@ -11,44 +11,26 @@ from src.listing.image_generation.dto import SizeProfile
 
 APLUS_SIZE_PROFILES_PATH = "config/aplus_size_profiles.yaml"
 EXPECTED_APLUS_PROFILE_COUNT = 2
-_APLUS_BANNER_WIDTHS = frozenset({970, 1464})
+_APLUS_BANNER_WIDTH = 970
 _APLUS_BANNER_HEIGHT = 600
 
 
 def _correct_square_banner_height(width: int, height: int) -> int:
-    """Fix misconfigured square A+ profiles (970×970) back to banner height."""
-    if height == width and width in _APLUS_BANNER_WIDTHS:
+    """Fix misconfigured 970×970 back to banner height; leave 1464×1464 intact."""
+    if width == height == _APLUS_BANNER_WIDTH:
         return _APLUS_BANNER_HEIGHT
     return height
 
 
 def _normalize_aplus_banner_profiles(profiles: List[SizeProfile]) -> List[SizeProfile]:
-    """Ensure A+ banner profiles share height and are not square misconfigs."""
+    """Apply light misconfig fixes; keep independent width/height per profile."""
     if not profiles:
         return profiles
 
-    corrected: List[SizeProfile] = []
+    normalized: List[SizeProfile] = []
     for profile in profiles:
         width = int(profile.width)
         height = _correct_square_banner_height(width, int(profile.height))
-        corrected.append(
-            SizeProfile(
-                profile_id=profile.profile_id,
-                label=profile.label,
-                width=width,
-                height=height,
-            )
-        )
-
-    canonical_heights = {profile.height for profile in corrected}
-    canonical_height = (
-        _APLUS_BANNER_HEIGHT if len(canonical_heights) > 1 else corrected[0].height
-    )
-
-    normalized: List[SizeProfile] = []
-    for profile in corrected:
-        height = canonical_height
-        width = int(profile.width)
         normalized.append(
             SizeProfile(
                 profile_id=profile.profile_id,

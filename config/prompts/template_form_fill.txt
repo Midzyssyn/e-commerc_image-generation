@@ -26,10 +26,10 @@
 6. 每个槽位的文案须与该槽位 image_plan.description 的创意方向一致，并体现 product_analysis 中的品类、材质与卖点。
 7. 合规：避免绝对化医疗声明、未经验证的疗效承诺；使用常见电商合规表述。
 8. 仅填充上下文中 slots 列表里出现的 image_type；不要输出 skipped 槽位。
-9. template_inputs_zh 为运营可读的中文对照：template_inputs 中每个非空 field_key，template_inputs_zh 必须有对应中文忠实翻译/释义（含 white_bg 的拍摄角度/阴影风格、product_dimensions 的单位/参照物等技术字段）；field_key 须与 template_inputs 一致；空字段省略；list 字段中文项用顿号或逗号连接；不得改写或营销化，忠实翻译即可。
+9. template_inputs_zh 为运营可读的中文对照（CRITICAL）：template_inputs 中每个非空 field_key，template_inputs_zh 必须有对应 field_key 的中文忠实翻译/释义，不得遗漏任何 text/list/select 字段（含 white_bg 的拍摄角度/阴影风格、product_dimensions 的单位/参照物/尺寸标注 list 等）；field_key 须与 template_inputs 完全一致；空字段省略；list 字段中文项用顿号或逗号连接；不得改写或营销化，忠实翻译即可。
 10. 全局硬规则：list 类型字段至少 2 项，信息图类（features_attributes、product_material、operation_steps、product_dimensions）建议 3–4 项；非 white_bg 槽位中每个 text/list 字段都必须有实质内容，不得留空或仅填占位符。
 11. white_bg（白底图）：仅填技术说明字段（拍摄角度、阴影风格），可为简短英文技术短语，无需营销 headline。
-12. product_dimensions（产品尺寸）：全部填满——尺寸标注 list、单位、参照物；尺寸标注须与产品形态相关（如高度/直径/容量）。
+12. product_dimensions（产品尺寸）：全部填满——尺寸标注 list、单位、参照物。dimension_labels 每项必须带轴向前缀+数值+单位（单位可写在项内或共用 unit 字段，二选一，禁止重复写三遍）：垂直轴用 高度/Height；水平轴用 宽度/Width、深度/Depth、长度/Length；圆形用 直径/Diameter；非尺寸线标注（独立 callout）用 容量/Capacity、重量/Weight。示例：["Height: 8 in", "Width: 3 in", "Capacity: 16 oz"]。禁止无前缀纯数字、营销 headline、凑数重复；list 项数 2–4 项且与产品形态相关。
 13. usage_scenario（产品运用场景）：全部填满——使用场景、用户动作、环境细节 list；强调功能演示而非情感故事。
 14. features_attributes（产品功能和属性）：全部填满——主标题 + 功能点 list + 属性参数 list，各 list 至少 2 项。
 15. product_material（产品材质）：全部填满——材质名称、纹理焦点、工艺细节 list、底部总结文案。

@@ -73,6 +73,16 @@ def test_fit_and_pad_scales_down_large_api_image_without_cropping_border():
         _assert_red_border_on_all_edges(img)
 
 
+def test_fit_and_pad_seedream_api_to_main_image_delivery_preserves_border():
+    """2560x1440 API canvas -> 1536x864 delivery must keep edge content (no crop)."""
+    api = _make_bordered_png(2560, 1440, border=16)
+    fitted = fit_and_pad_to_size(api, 1536, 864)
+
+    with Image.open(io.BytesIO(fitted)) as img:
+        assert img.size == (1536, 864)
+        _assert_red_border_on_all_edges(img)
+
+
 def test_fit_and_pad_pads_smaller_api_image():
     api = _make_png(968, 598, color="orange")
     fitted = fit_and_pad_to_size(api, 970, 600)

@@ -33,7 +33,7 @@ PROMPT_PATH = "config/prompts/template_form_fill.txt"
 
 _TEMPLATE_COPY_FILL_HINTS: Dict[str, str] = {
     "white_bg": "仅填技术说明（拍摄角度、阴影风格），简短技术短语即可，无需营销文案",
-    "product_dimensions": "全部填满：尺寸标注 list（≥2 项）、单位、参照物",
+    "product_dimensions": "全部填满：尺寸标注 list（≥2 项，每项须带轴向前缀如 Height/Width/直径/高度 + 数值 + 单位）、单位、参照物",
     "usage_scenario": "全部填满：使用场景、用户动作、环境细节 list（≥2 项）",
     "features_attributes": "全部填满：主标题 + 功能点 list + 属性参数 list（各 ≥2 项）",
     "product_material": "全部填满：材质名称、纹理焦点、工艺细节 list（≥2 项）、底部总结文案",

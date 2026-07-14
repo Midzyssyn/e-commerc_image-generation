@@ -182,6 +182,31 @@ class DataService:
             source_hash=source_hash,
         )
 
+    def find_by_logical_name(
+        self,
+        logical_name: str,
+        collection: Optional[str] = None,
+    ) -> Optional[Dict[str, Any]]:
+        """Find a document by logical name within a collection."""
+        self._ensure_stores(collection)
+        from dataclasses import asdict
+
+        doc = self._manager.find_by_logical_name(
+            logical_name,
+            collection or "default",
+        )
+        return asdict(doc) if doc else None
+
+    def repair_bm25_index(self, collection: Optional[str] = None) -> Dict[str, Any]:
+        """Remove BM25 postings that no longer exist in Chroma."""
+        self._ensure_stores(collection)
+        target = collection or self._current_collection or "default"
+        removed = self._manager.bm25.prune_orphan_postings(
+            self._chroma,
+            collection=target,
+        )
+        return {"collection": target, "orphan_postings_removed": removed}
+
     def get_collection_stats(
         self, collection: Optional[str] = None
     ) -> Dict[str, Any]:

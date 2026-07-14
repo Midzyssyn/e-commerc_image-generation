@@ -11,3 +11,15 @@ keywords:
   - modern
   - simple
   - white background
+palette:
+  - "#FFFFFF"
+  - "#F3F4F6"
+  - "#E5E7EB"
+  - "#111827"
+  - "#9CA3AF"
+  - "#374151"
+style_reference:
+  title: Clean minimal style
+  typography: Clean sans editorial
+  material: Glass, satin metal, crisp panels
+  density: minimal

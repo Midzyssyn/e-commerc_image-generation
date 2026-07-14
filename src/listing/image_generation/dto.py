@@ -70,6 +70,11 @@ class SizeProfile:
             "height": self.height,
         }
 
+    def to_delivery_target(self) -> "DeliveryTarget":
+        from src.listing.image_generation.size_models import DeliveryTarget
+
+        return DeliveryTarget.from_size_profile(self)
+
     @classmethod
     def from_dict(cls, data: Optional[Dict[str, Any]]) -> SizeProfile:
         raw = data or {}
@@ -86,16 +91,16 @@ class ProductInfo:
     product_name: str
     product_image: Optional[str] = None
     product_images: List[str] = field(default_factory=list)
+    product_detail_images: List[str] = field(default_factory=list)
+    product_composition_images: List[str] = field(default_factory=list)
     selling_points: Optional[str] = None
+    forbidden_elements: Optional[str] = None
     visual_identity_brief: str = ""
 
     def all_reference_paths(self) -> List[str]:
-        paths: List[str] = []
-        if self.product_images:
-            paths.extend([p for p in self.product_images if p])
-        elif self.product_image:
-            paths.append(self.product_image)
-        return paths
+        from src.listing.image_generation.reference_image_router import all_analysis_reference_paths
+
+        return all_analysis_reference_paths(self)
 
 
 @dataclass
@@ -107,6 +112,7 @@ class HumanRevision:
     variant_revision_notes: Dict[str, Dict[int, str]] = field(default_factory=dict)
     prompt_overrides: Dict[str, Dict[int, str]] = field(default_factory=dict)
     prompt_zh_overrides: Dict[str, Dict[int, str]] = field(default_factory=dict)
+    variant_iteration_base: Dict[str, Dict[int, str]] = field(default_factory=dict)
 
     def to_dict(self) -> Dict[str, Any]:
         return {
@@ -127,6 +133,15 @@ class HumanRevision:
             "prompt_zh_overrides": {
                 image_type: {str(variant_index): prompt for variant_index, prompt in inner.items()}
                 for image_type, inner in self.prompt_zh_overrides.items()
+            },
+            "variant_iteration_base": {
+                image_type: {
+                    str(variant_index): path
+                    for variant_index, path in inner.items()
+                    if str(path or "").strip()
+                }
+                for image_type, inner in self.variant_iteration_base.items()
+                if inner
             },
         }
 
@@ -166,6 +181,7 @@ class HumanRevision:
             variant_revision_notes=_nested_str_to_int(data.get("variant_revision_notes")),
             prompt_overrides=_nested_str_to_int(data.get("prompt_overrides")),
             prompt_zh_overrides=_nested_str_to_int(data.get("prompt_zh_overrides")),
+            variant_iteration_base=_nested_str_to_int(data.get("variant_iteration_base")),
         )
 
 
@@ -174,13 +190,17 @@ class ProductImageRequest:
     product_name: str
     product_image: Optional[str] = None
     product_images: List[str] = field(default_factory=list)
+    product_detail_images: List[str] = field(default_factory=list)
+    product_composition_images: List[str] = field(default_factory=list)
     selling_points: Optional[str] = None
+    forbidden_elements: Optional[str] = None
     generation_mode: str = "main_image"
     task: str = "Generate Amazon Product Images"
     style_reference_images: List[str] = field(default_factory=list)
     selected_layout_asset_ids: List[str] = field(default_factory=list)
     selected_layout_assets_by_type: Dict[str, str] = field(default_factory=dict)
     selected_style_ids: List[str] = field(default_factory=list)
+    style_edit_state: Dict[str, Any] = field(default_factory=dict)
     marketplace_site_id: str = "amazon_us"
     template_overrides: Dict[str, str] = field(default_factory=dict)
     template_inputs_map: Dict[str, Dict[str, Any]] = field(default_factory=dict)
@@ -188,14 +208,34 @@ class ProductImageRequest:
     human_revision: HumanRevision = field(default_factory=HumanRevision)
 
     def to_product_info(self) -> ProductInfo:
-        images = list(self.product_images)
-        if not images and self.product_image:
-            images = [self.product_image]
+        from src.listing.image_generation.reference_image_router import (
+            detail_reference_paths_from_request,
+            normalize_product_reference_paths,
+        )
+
+        detail, composition = normalize_product_reference_paths(
+            product_images=self.product_images,
+            product_image=self.product_image,
+            product_detail_images=self.product_detail_images,
+            product_composition_images=self.product_composition_images,
+        )
+        legacy_images = list(self.product_images)
+        if not legacy_images and self.product_image:
+            legacy_images = [self.product_image]
+        primary = (
+            (detail[0] if detail else None)
+            or (composition[0] if composition else None)
+            or self.product_image
+            or (legacy_images[0] if legacy_images else None)
+        )
         return ProductInfo(
             product_name=self.product_name,
-            product_image=self.product_image or (images[0] if images else None),
-            product_images=images,
+            product_image=primary,
+            product_images=legacy_images or detail,
+            product_detail_images=detail_reference_paths_from_request(self),
+            product_composition_images=composition,
             selling_points=self.selling_points,
+            forbidden_elements=(self.forbidden_elements or "").strip() or None,
         )
 
 
@@ -232,6 +272,11 @@ class ImagePlanItem:
     width: int = 0
     height: int = 0
     size_profiles: List[SizeProfile] = field(default_factory=list)
+    size_mode: str = "auto"
+    size_tier: str = ""
+    size_ratio: str = ""
+    size_b_width: int = 0
+    size_b_height: int = 0
 
     def to_dict(self) -> Dict[str, Any]:
         payload: Dict[str, Any] = {
@@ -242,6 +287,16 @@ class ImagePlanItem:
             "width": self.width,
             "height": self.height,
         }
+        if self.size_mode and self.size_mode != "auto":
+            payload["size_mode"] = self.size_mode
+        if self.size_tier:
+            payload["size_tier"] = self.size_tier
+        if self.size_ratio:
+            payload["size_ratio"] = self.size_ratio
+        if self.size_b_width > 0:
+            payload["size_b_width"] = self.size_b_width
+        if self.size_b_height > 0:
+            payload["size_b_height"] = self.size_b_height
         if self.size_profiles:
             payload["size_profiles"] = [profile.to_dict() for profile in self.size_profiles]
         return payload
@@ -285,6 +340,51 @@ class TemplateDefinition:
         }
 
 
+PALETTE_ROLE_LABELS: Tuple[str, ...] = (
+    "background",
+    "soft",
+    "accent",
+    "ink",
+    "muted",
+    "highlight",
+)
+
+
+@dataclass
+class StyleReferenceEditState:
+    title: str = "Custom style"
+    palette: List[str] = field(default_factory=list)
+    typography: str = "Clean sans editorial"
+    lighting: str = "Soft balanced studio light"
+    material: str = "Smooth product-grade surfaces"
+    density: str = "rich"
+
+    def to_dict(self) -> Dict[str, Any]:
+        return {
+            "title": self.title,
+            "palette": list(self.palette),
+            "typography": self.typography,
+            "lighting": self.lighting,
+            "material": self.material,
+            "density": self.density,
+        }
+
+    @classmethod
+    def from_dict(cls, data: Optional[Dict[str, Any]]) -> "StyleReferenceEditState":
+        if not isinstance(data, dict):
+            return cls()
+        palette_raw = data.get("palette") if isinstance(data.get("palette"), list) else []
+        density = str(data.get("density") or "rich").strip().lower()
+        return cls(
+            title=str(data.get("title") or "Custom style"),
+            palette=[str(c) for c in palette_raw],
+            typography=str(data.get("typography") or "Clean sans editorial"),
+            lighting=str(data.get("lighting") or "Soft balanced studio light"),
+            material=str(data.get("material") or "Smooth product-grade surfaces"),
+            density="minimal" if density == "minimal" else "rich",
+        )
+
+
 @dataclass
 class StyleConfig:
     style_id: str
@@ -296,6 +396,8 @@ class StyleConfig:
     background: str = ""
     composition: str = ""
     keywords: List[str] = field(default_factory=list)
+    palette: List[str] = field(default_factory=list)
+    style_reference: StyleReferenceEditState = field(default_factory=StyleReferenceEditState)
 
     def to_dict(self) -> Dict[str, Any]:
         return {
@@ -308,6 +410,8 @@ class StyleConfig:
             "background": self.background,
             "composition": self.composition,
             "keywords": list(self.keywords),
+            "palette": list(self.palette),
+            "style_reference": self.style_reference.to_dict(),
         }
 
 
@@ -320,9 +424,11 @@ class StyleProfile:
     mood: str = ""
     background: str = ""
     composition: str = ""
+    palette_hex: List[str] = field(default_factory=list)
+    style_reference_path: Optional[str] = None
 
     def to_dict(self) -> Dict[str, Any]:
-        return {
+        payload: Dict[str, Any] = {
             "style_ids": list(self.style_ids),
             "display_names": list(self.display_names),
             "lighting": self.lighting,
@@ -331,6 +437,11 @@ class StyleProfile:
             "background": self.background,
             "composition": self.composition,
         }
+        if self.palette_hex:
+            payload["palette_hex"] = list(self.palette_hex)
+        if self.style_reference_path:
+            payload["style_reference_path"] = self.style_reference_path
+        return payload
 
 
 @dataclass
@@ -569,6 +680,11 @@ class CreativePlanningResult:
                     width=int(item.get("width") or 0),
                     height=int(item.get("height") or 0),
                     size_profiles=size_profiles,
+                    size_mode=str(item.get("size_mode") or "auto"),
+                    size_tier=str(item.get("size_tier") or ""),
+                    size_ratio=str(item.get("size_ratio") or ""),
+                    size_b_width=int(item.get("size_b_width") or 0),
+                    size_b_height=int(item.get("size_b_height") or 0),
                 )
             )
         style_raw = data.get("style_analysis")

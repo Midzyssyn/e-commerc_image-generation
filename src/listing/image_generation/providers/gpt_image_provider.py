@@ -241,3 +241,9 @@ class GPTImageProvider(BaseImageProvider):
             raise
         except httpx.RequestError as exc:
             raise GPTImageProviderError(f"参考图生图失败: {exc}") from exc
+
+    @classmethod
+    def capability_for(cls, settings: Any) -> "ProviderCapability":
+        from src.listing.image_generation.provider_capability_loader import resolve_capability
+
+        return resolve_capability(settings)

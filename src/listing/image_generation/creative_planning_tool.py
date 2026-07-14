@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+from dataclasses import replace
 from typing import Dict, List, Optional, TYPE_CHECKING
 
 from src.core.settings import Settings
@@ -21,7 +22,10 @@ from src.listing.image_generation.layout_composer import (
     resolve_layout_reference,
 )
 from src.listing.image_generation.mode_registry import normalize_generation_mode
-from src.listing.image_generation.plan_description_format import strip_pixel_dimensions
+from src.listing.image_generation.plan_description_format import (
+    apply_layout_brief_to_description,
+    strip_pixel_dimensions,
+)
 from src.listing.image_generation.product_analysis_tool import ProductAnalysisTool
 from src.listing.image_generation.template_loader import default_bindings_for_image_types
 
@@ -120,6 +124,23 @@ class CreativePlanningTool:
             style_profile=style_profile,
             layout_reference_by_type=layout_briefs_by_type,
         )
+
+        image_plan = [
+            replace(
+                item,
+                description=apply_layout_brief_to_description(
+                    item.description,
+                    (
+                        layout_by_type.get(item.image_type).layout_reference_brief_zh
+                        or layout_by_type.get(item.image_type).layout_reference_brief
+                        or ""
+                    )
+                    if item.image_type in layout_by_type
+                    else "",
+                ),
+            )
+            for item in image_plan
+        ]
 
         ctx = AnalysisContext(
             product_analysis=product_analysis,

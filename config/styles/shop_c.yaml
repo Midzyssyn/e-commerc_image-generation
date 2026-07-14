@@ -11,3 +11,15 @@ keywords:
   - elegant
   - upscale
   - refined
+palette:
+  - "#F5F5F4"
+  - "#D6D3D1"
+  - "#A8A29E"
+  - "#111827"
+  - "#C8A24A"
+  - "#7C2D12"
+style_reference:
+  title: Premium contrast style
+  typography: Elegant high-contrast serif mix
+  material: Tactile surfaces and refined textures
+  density: rich

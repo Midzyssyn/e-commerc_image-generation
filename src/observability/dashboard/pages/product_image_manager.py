@@ -12,9 +12,10 @@ from __future__ import annotations
 import copy
 import hashlib
 import uuid
+from datetime import datetime
 from pathlib import Path
 from tempfile import NamedTemporaryFile
-from typing import Any, Dict, List, Optional, Set, Tuple
+from typing import Any, Dict, List, Literal, Optional, Set, Tuple
 
 import streamlit as st
 
@@ -23,11 +24,29 @@ from src.observability.dashboard.pages.image_gen.session import (
     current_image_types,
     current_mode,
     init_shared_session,
+    mode_defaults,
     mget,
     mset,
     render_mode_picker,
     sk,
 )
+from src.observability.dashboard.pages.image_gen.planner_session_snapshot import (
+    clear_planner_session_digest,
+    create_planner_session_from_state,
+    current_planner_session_id,
+    maybe_update_current_planner_session,
+    normalize_product_image_generated,
+    restore_planner_session,
+    set_current_planner_session_id,
+)
+from src.listing.image_generation.planner_session_store import (
+    PLANNER_HISTORY_UI_LIMIT,
+    PlannerSessionRecord,
+    delete_planner_session,
+    list_planner_sessions,
+    resolve_generated_image_paths,
+)
+from src.observability.dashboard.auth import current_operator_id
 from src.listing.image_generation.dto import (
     CreativePlanningResult,
     HumanRevision,
@@ -41,8 +60,10 @@ from src.listing.image_generation.dto import (
 )
 from src.listing.image_generation.mode_registry import (
     images_per_type_for_mode,
+    normalize_generation_mode,
     task_label_for_mode,
 )
+from src.listing.image_generation.image_size import normalize_plan_dimensions
 from src.listing.image_generation.size_profile_loader import (
     normalize_item_size_profiles,
     seed_aplus_size_profiles_in_plan,
@@ -67,12 +88,15 @@ from src.listing.image_generation.layout_dsl_loader import (
     normalize_prompt_fragment_zh,
 )
 from src.listing.image_generation.layout_composer import (
+    allowed_image_types_for_mode,
     compose_layout_rules,
     default_layout_variant_for_image_type,
     filter_layout_picker_assets,
+    merge_layout_by_type_with_variant_defaults,
     migrate_legacy_layout_assets_to_by_type,
     normalize_selected_layout_assets_by_type,
     resolve_layout_asset_by_variant,
+    resolve_layout_by_image_type,
 )
 from src.listing.image_generation.visual_asset_storage import VisualAssetStorage
 from src.listing.image_generation.marketplace_registry import (
@@ -81,19 +105,36 @@ from src.listing.image_generation.marketplace_registry import (
     list_marketplaces,
 )
 from src.listing.image_generation.plan_description_format import (
+    apply_layout_brief_to_description,
     migrate_plan_description_labels,
     normalize_plan_description,
 )
 from src.listing.image_generation.slot_dimensions import default_dimensions_for_type
-from src.listing.image_generation.style_loader import default_shop_style_id, list_styles
+from src.listing.image_generation.style_loader import default_shop_style_id
+from src.observability.dashboard.pages.image_gen.style_picker import (
+    get_style_edit_state,
+    render_brand_style_picker,
+    resolve_style_reference_path_for_session,
+)
+from src.observability.dashboard.pages.image_gen.stage_impact_hints import (
+    render_page_section_hint,
+    render_stage_impact_hint,
+    slot_creative_hint,
+    slot_overview_hint,
+    slot_template_hint,
+)
 from src.listing.image_generation.template_loader import (
+    default_bindings_for_image_types,
     get_template,
     list_templates_for_image_type,
     render_prompt_template,
     resolve_base_layout_rules,
     resolve_for_image_type,
 )
-from src.listing.image_generation.template_copy_hints import should_show_template_copy_zh_hint
+from src.listing.image_generation.template_copy_hints import (
+    ensure_zh_hints_for_slot,
+    resolve_template_copy_zh_caption,
+)
 
 # 槽位级「修改意见」UI；False = 隐藏（后端 slot_revision_notes 仍可通过 MCP/会话保留）
 SHOW_SLOT_REVISION_NOTES = False
@@ -157,6 +198,32 @@ def _preview_variant_indices() -> List[int]:
     return list(range(_current_images_per_type())) if current_mode() == "aplus" else [0]
 
 
+def _default_batch_set_count() -> int:
+    return _current_images_per_type()
+
+
+def _batch_set_options(selected_count: int) -> List[Tuple[str, List[int]]]:
+    """Return (label, variant_indices) for batch generation set counts 1..max."""
+    normalized = max(0, int(selected_count))
+    max_sets = _default_batch_set_count()
+    return [
+        (f"{sets} 套（{normalized * sets} 张）", list(range(sets)))
+        for sets in range(1, max_sets + 1)
+    ]
+
+
+def _variant_indices_for_batch_set_label(
+    selected_count: int,
+    label: str,
+) -> List[int]:
+    for option_label, variant_indices in _batch_set_options(selected_count):
+        if option_label == label:
+            return variant_indices
+    options = _batch_set_options(selected_count)
+    if not options:
+        return [0]
+    return options[-1][1]
+
 def _plan_slot_is_open(image_type: str) -> bool:
     return image_type in (mget("open_plan_slots") or [])
 
@@ -179,6 +246,7 @@ def _render_slot_size_inputs(
     image_type: str,
     index: int,
     item: Dict[str, Any],
+    plan_epoch: int,
 ) -> Tuple[int, int, List[Dict[str, Any]]]:
     """Render per-slot size controls; returns width, height, optional size_profiles dicts."""
     keep_open = _make_keep_plan_slot_open_callback(image_type)
@@ -186,8 +254,8 @@ def _render_slot_size_inputs(
         defaults = normalize_item_size_profiles(item, image_type)
         st.markdown("**图片尺寸**")
         st.caption(
-            "本槽位生成 **同一张完整图**（按较小尺寸构图），并导出以下两种交付尺寸；"
-            "**两种规格仅宽度不同、高度相同**；较大尺寸为居中白边填充，**后处理不会裁切文字**。"
+            "本槽位生成 **同一构图内容图**：以较小尺寸构图并生图，再居中白边填充至较大交付尺寸；"
+            "**两档宽度可不同、高度相同**。较大尺寸为居中白边填充，**不重新生成内容**。"
         )
         shared_height = st.number_input(
             "高 (px)",
@@ -195,7 +263,7 @@ def _render_slot_size_inputs(
             max_value=4096,
             step=1,
             value=int(defaults[0].height),
-            key=f"plan_size_height_{image_type}_{index}",
+            key=f"plan_size_height_{image_type}_{index}_{plan_epoch}",
             on_change=keep_open,
         )
         updated_profiles: List[SizeProfile] = []
@@ -207,7 +275,7 @@ def _render_slot_size_inputs(
                 max_value=4096,
                 step=1,
                 value=int(profile.width),
-                key=f"plan_size_width_{image_type}_{index}_{profile_index}",
+                key=f"plan_size_width_{image_type}_{index}_{profile_index}_{plan_epoch}",
                 on_change=keep_open,
             )
             if profile_index > 0:
@@ -238,7 +306,7 @@ def _render_slot_size_inputs(
         max_value=4096,
         step=16,
         value=display_width,
-        key=f"plan_item_width_{image_type}_{index}",
+        key=f"plan_item_width_{image_type}_{index}_{plan_epoch}",
         on_change=keep_open,
     )
     height = col_h.number_input(
@@ -247,11 +315,24 @@ def _render_slot_size_inputs(
         max_value=4096,
         step=16,
         value=display_height,
-        key=f"plan_item_height_{image_type}_{index}",
+        key=f"plan_item_height_{image_type}_{index}_{plan_epoch}",
         on_change=keep_open,
     )
     st.caption(f"出图尺寸：{int(width)}×{int(height)}")
     return int(width), int(height), []
+
+
+def _refresh_plan_item_from_session(
+    plan_dict: Dict[str, Any],
+    image_type: str,
+    fallback: Dict[str, Any],
+) -> Dict[str, Any]:
+    """Return latest plan item for image_type (e.g. after size picker confirm)."""
+    session_plan = mget("product_image_plan") or plan_dict
+    for raw in session_plan.get("image_plan") or []:
+        if isinstance(raw, dict) and str(raw.get("image_type") or "") == image_type:
+            return dict(raw)
+    return dict(fallback)
 
 
 def _variant_status_key(image_type: str, variant_index: int) -> str:
@@ -291,6 +372,124 @@ def _load_fresh_settings():
     return settings_module.load_settings()
 
 
+def _clear_current_planner_workspace(mode: str | None = None) -> None:
+    """Clear current editing state without deleting persisted history."""
+    active_mode = mode or current_mode()
+    for key, value in mode_defaults(active_mode).items():
+        st.session_state[key] = copy.deepcopy(value)
+    st.session_state["pimg_product_info"] = ""
+    st.session_state["pimg_forbidden_elements"] = ""
+    st.session_state["product_upload_nonce"] = uuid.uuid4().hex
+    st.session_state["product_composition_upload_nonce"] = uuid.uuid4().hex
+    set_current_planner_session_id(None, active_mode)
+    clear_planner_session_digest(active_mode)
+
+
+def _apply_pending_workspace_clear(mode: str | None = None) -> bool:
+    """Run deferred workspace clear before widget-bound keys are instantiated."""
+    if not st.session_state.pop("_pending_clear_workspace", False):
+        return False
+    _clear_current_planner_workspace(mode)
+    return True
+
+
+def _planner_mode_label(mode: str) -> str:
+    return "A+" if mode == "aplus" else "主图"
+
+
+def _format_planner_timestamp(ts: str) -> str:
+    value = str(ts or "").strip()
+    if not value:
+        return ""
+    try:
+        normalized = value.replace("Z", "+00:00")
+        dt = datetime.fromisoformat(normalized)
+        return dt.strftime("%Y-%m-%d %H:%M")
+    except ValueError:
+        return value[:16] if len(value) >= 16 else value
+
+
+def _truncate_planner_title(title: str, max_len: int = 28) -> str:
+    text = str(title or "").strip() or "未命名策划"
+    if len(text) <= max_len:
+        return text
+    return text[: max_len - 1] + "…"
+
+
+def _render_planner_history_card(
+    record: PlannerSessionRecord,
+    active_mode: str,
+    current_id: Optional[str],
+) -> None:
+    mode_label = _planner_mode_label(record.mode)
+    meta = f"{mode_label} · {_format_planner_timestamp(record.updated_at)}"
+    if record.id == current_id and record.mode == active_mode:
+        meta += " · 当前"
+
+    with st.container(border=True):
+        st.markdown(f"**{_truncate_planner_title(record.title)}**")
+        st.caption(meta)
+        ref_sources, extra_count = _planner_session_generated_sources(record)
+        if ref_sources:
+            _render_reference_image_grid(
+                ref_sources,
+                key_prefix=f"planner_hist_{record.id}",
+                **_REF_GRID_HISTORY,
+            )
+            if extra_count:
+                st.caption(f"+{extra_count} 张生成图")
+        restore_col, delete_col = st.columns(2)
+        with restore_col:
+            if st.button(
+                "恢复",
+                key=f"btn_restore_planner_{record.id}",
+                width="stretch",
+            ):
+                if restore_planner_session(record.id):
+                    st.session_state["planner_history_open"] = False
+                    st.success("策划历史已恢复")
+                    st.rerun()
+                else:
+                    st.error("恢复失败，记录可能已损坏。")
+        with delete_col:
+            if st.button(
+                "删除",
+                key=f"btn_delete_planner_{record.id}",
+                width="stretch",
+            ):
+                delete_planner_session(record.id, operator_id=current_operator_id())
+                if current_planner_session_id(record.mode) == record.id:
+                    set_current_planner_session_id(None, record.mode)
+                    clear_planner_session_digest(record.mode)
+                st.rerun()
+
+
+def _render_planner_history_panel(active_mode: str) -> None:
+    if not st.session_state.get("planner_history_open"):
+        return
+
+    with st.container(border=True):
+        st.markdown("**策划历史**")
+        sessions = list_planner_sessions(
+            operator_id=current_operator_id(),
+            limit=PLANNER_HISTORY_UI_LIMIT,
+        )
+        if not sessions:
+            st.caption("暂无策划历史。生成创意方案后会自动保存。")
+            return
+
+        current_id = current_planner_session_id(active_mode)
+        for i in range(0, len(sessions), 2):
+            col_left, col_right = st.columns(2, gap="small")
+            with col_left:
+                _render_planner_history_card(sessions[i], active_mode, current_id)
+            if i + 1 < len(sessions):
+                with col_right:
+                    _render_planner_history_card(
+                        sessions[i + 1], active_mode, current_id
+                    )
+
+
 def _init_session_state() -> None:
     legacy_nonce = st.session_state.pop("upload_widget_nonce", None)
     init_shared_session()
@@ -316,21 +515,313 @@ def _init_session_state() -> None:
             mset(base, st.session_state.pop(legacy_key))
 
 
-def _saved_product_reference_paths() -> List[str]:
+def _saved_product_detail_paths() -> List[str]:
+    request = mget("product_image_request") or {}
+    if not isinstance(request, dict):
+        return []
+    detail = [str(p) for p in (request.get("product_detail_images") or []) if str(p).strip()]
+    if detail:
+        return detail
+    return [str(p) for p in (request.get("product_images") or []) if str(p).strip()]
+
+
+def _saved_product_composition_paths() -> List[str]:
     request = mget("product_image_request") or {}
     if isinstance(request, dict):
-        return [str(p) for p in (request.get("product_images") or []) if str(p).strip()]
+        return [str(p) for p in (request.get("product_composition_images") or []) if str(p).strip()]
     return []
+
+
+def _saved_product_reference_paths() -> List[str]:
+    return _dedupe_paths(_saved_product_detail_paths() + _saved_product_composition_paths())
+
+
+def _dedupe_paths(paths: List[str]) -> List[str]:
+    seen: set[str] = set()
+    result: List[str] = []
+    for raw in paths:
+        path = str(raw or "").strip()
+        if not path or path in seen:
+            continue
+        seen.add(path)
+        result.append(path)
+    return result
+
+
+ReferenceDisplaySource = Tuple[str, Any]
+ProductReferenceKind = Literal["detail", "composition"]
+
+_REF_GRID_COMPACT: Dict[str, int] = {"image_width": 120, "max_cols": 5}
+_REF_GRID_HISTORY: Dict[str, int] = {"image_width": 160, "max_cols": 2}
+
+
+def _resolve_reference_display_sources(
+    uploaded_files: Optional[List[Any]],
+    saved_paths: Optional[List[str]],
+    *,
+    label_prefix: str = "参考图",
+) -> List[ReferenceDisplaySource]:
+    """Prefer freshly uploaded files; otherwise show persisted paths."""
+    if uploaded_files:
+        return [
+            (f"{label_prefix} #{index}", uploaded)
+            for index, uploaded in enumerate(uploaded_files, start=1)
+        ]
+    return [
+        (f"{label_prefix} #{index}", path)
+        for index, path in enumerate(_dedupe_paths(list(saved_paths or [])), start=1)
+        if str(path).strip()
+    ]
+
+
+def _paths_to_display_sources(
+    paths: List[str],
+    *,
+    label_prefix: str = "参考图",
+) -> List[ReferenceDisplaySource]:
+    return [
+        (f"{label_prefix} #{index}", path)
+        for index, path in enumerate(_dedupe_paths(paths), start=1)
+    ]
+
+
+def _render_reference_image_grid(
+    sources: List[ReferenceDisplaySource],
+    *,
+    key_prefix: str,
+    max_cols: int = _REF_GRID_COMPACT["max_cols"],
+    image_width: int = _REF_GRID_COMPACT["image_width"],
+    empty_message: str = "",
+) -> None:
+    if not sources:
+        if empty_message:
+            st.caption(empty_message)
+        return
+    if len(sources) > max_cols:
+        st.caption(f"共 {len(sources)} 张")
+    for row_start in range(0, len(sources), max_cols):
+        row = sources[row_start : row_start + max_cols]
+        cols = st.columns(len(row))
+        for col_index, (label, source) in enumerate(row):
+            with cols[col_index]:
+                st.caption(label)
+                if isinstance(source, str):
+                    path = Path(source)
+                    if path.is_file():
+                        st.image(str(path), width=image_width)
+                    else:
+                        st.caption("文件不存在")
+                else:
+                    st.image(source, width=image_width)
+
+
+def _render_deletable_reference_grid(
+    paths: List[str],
+    *,
+    kind: ProductReferenceKind,
+    key_prefix: str,
+    label_prefix: str = "参考图",
+    max_cols: int = _REF_GRID_COMPACT["max_cols"],
+    image_width: int = _REF_GRID_COMPACT["image_width"],
+) -> None:
+    normalized = _dedupe_paths(paths)
+    if not normalized:
+        return
+    sources = _paths_to_display_sources(normalized, label_prefix=label_prefix)
+    if len(sources) > max_cols:
+        st.caption(f"共 {len(sources)} 张")
+    for row_start in range(0, len(sources), max_cols):
+        row = sources[row_start : row_start + max_cols]
+        cols = st.columns(len(row))
+        for col_index, (label, source) in enumerate(row):
+            global_index = row_start + col_index
+            with cols[col_index]:
+                st.caption(label)
+                if isinstance(source, str):
+                    path = Path(source)
+                    if path.is_file():
+                        st.image(str(path), width=image_width)
+                    else:
+                        st.caption("文件不存在")
+                if st.button("删除", key=f"{key_prefix}_del_{kind}_{global_index}"):
+                    _remove_product_reference_at(kind, global_index)
+                    st.rerun()
+
+
+def _layout_asset_reference_sources(asset) -> List[ReferenceDisplaySource]:
+    refs = [str(path).strip() for path in (asset.reference_images or []) if str(path).strip()]
+    if not refs:
+        thumb = VisualAssetStorage().get_thumbnail_path(asset.asset_id)
+        if thumb:
+            refs = [thumb]
+    return _paths_to_display_sources(refs)
+
+
+def _variant_label_for_history(
+    plan_dict: Dict[str, Any],
+    mode: str,
+    image_type: str,
+    variant_index: int,
+) -> str:
+    if mode == "aplus":
+        for item in plan_dict.get("image_plan") or []:
+            if isinstance(item, dict) and item.get("image_type") == image_type:
+                profiles = normalize_item_size_profiles(item, image_type)
+                profile = size_profile_at_index(profiles, variant_index)
+                if profile is not None:
+                    return profile.label
+    return f"#{variant_index + 1}"
+
+
+def _planner_session_generated_sources(
+    record: PlannerSessionRecord,
+    *,
+    max_count: int = 4,
+) -> Tuple[List[ReferenceDisplaySource], int]:
+    mode_state = record.snapshot.get("mode_state") or {}
+    generated = normalize_product_image_generated(mode_state.get("product_image_generated"))
+    if not generated:
+        return [], 0
+
+    resolved = resolve_generated_image_paths(record.id, generated)
+    plan_dict = mode_state.get("product_image_plan") or {}
+    if not isinstance(plan_dict, dict):
+        plan_dict = {}
+
+    all_sources: List[ReferenceDisplaySource] = []
+    for image_type in sorted(resolved.keys()):
+        slots = resolved[image_type]
+        if not isinstance(slots, dict):
+            continue
+        slot_label = _STATUS_SHORT_LABELS.get(image_type, image_type)
+        for variant_index in sorted(slots.keys()):
+            item = slots[variant_index]
+            if not isinstance(item, dict):
+                continue
+            file_path = str(item.get("file_path") or "").strip()
+            if not file_path or not Path(file_path).is_file():
+                continue
+            variant_label = _variant_label_for_history(
+                plan_dict,
+                record.mode,
+                image_type,
+                variant_index,
+            )
+            all_sources.append((f"{slot_label} · {variant_label}", file_path))
+
+    shown = all_sources[:max_count]
+    extra = max(0, len(all_sources) - len(shown))
+    return shown, extra
+
+
+def _save_layout_asset_with_upload_paths(asset: LayoutAsset, upload_paths: List[str]) -> LayoutAsset:
+    storage = VisualAssetStorage()
+    saved = asset
+    if upload_paths:
+        for index, path in enumerate(upload_paths):
+            try:
+                image_bytes = Path(path).read_bytes()
+            except OSError:
+                continue
+            saved = storage.save_layout_asset(
+                saved,
+                image_bytes=image_bytes,
+                image_index=index,
+            )
+    else:
+        saved = storage.save_layout_asset(asset)
+    return saved
+
+
+def _sync_product_image_primary(request: Dict[str, Any]) -> None:
+    detail = [str(p) for p in (request.get("product_detail_images") or []) if str(p).strip()]
+    if not detail:
+        detail = [str(p) for p in (request.get("product_images") or []) if str(p).strip()]
+    composition = [
+        str(p) for p in (request.get("product_composition_images") or []) if str(p).strip()
+    ]
+    primary = detail[0] if detail else (composition[0] if composition else None)
+    request["product_images"] = detail
+    request["product_image"] = primary
+
+
+def _update_product_reference_paths(
+    kind: ProductReferenceKind,
+    paths: List[str],
+) -> None:
+    normalized = _dedupe_paths(paths)[:MAX_REFERENCE_IMAGES]
+    request = dict(mget("product_image_request") or {})
+    if kind == "detail":
+        request["product_detail_images"] = normalized
+    else:
+        request["product_composition_images"] = normalized
+    _sync_product_image_primary(request)
+    mset("product_image_request", request)
+    maybe_update_current_planner_session()
+
+
+def _append_product_reference_paths(
+    kind: ProductReferenceKind,
+    new_paths: List[str],
+) -> None:
+    current = (
+        _saved_product_detail_paths()
+        if kind == "detail"
+        else _saved_product_composition_paths()
+    )
+    merged = _dedupe_paths(current + [str(p) for p in new_paths if str(p).strip()])
+    _update_product_reference_paths(kind, merged)
+
+
+def _remove_product_reference_at(kind: ProductReferenceKind, index: int) -> None:
+    paths = (
+        _saved_product_detail_paths()
+        if kind == "detail"
+        else _saved_product_composition_paths()
+    )
+    if index < 0 or index >= len(paths):
+        return
+    updated = [path for idx, path in enumerate(paths) if idx != index]
+    _update_product_reference_paths(kind, updated)
+
+
+def _ingest_product_reference_upload(
+    kind: ProductReferenceKind,
+    uploaded_files: List[Any],
+    *,
+    nonce_session_key: str,
+) -> bool:
+    """Persist uploaded files to request paths. Returns True when caller should rerun."""
+    if not uploaded_files:
+        return False
+    current = (
+        _saved_product_detail_paths()
+        if kind == "detail"
+        else _saved_product_composition_paths()
+    )
+    remaining = MAX_REFERENCE_IMAGES - len(current)
+    st.session_state[nonce_session_key] = uuid.uuid4().hex
+    if remaining <= 0:
+        return True
+    to_save = list(uploaded_files)[:remaining]
+    if to_save:
+        new_paths = _save_uploaded_product_images(to_save)
+        _append_product_reference_paths(kind, new_paths)
+    return True
 
 
 def _clear_product_reference_images() -> None:
     st.session_state["product_upload_nonce"] = uuid.uuid4().hex
+    st.session_state["product_composition_upload_nonce"] = uuid.uuid4().hex
     request = mget("product_image_request")
     if isinstance(request, dict):
         request = dict(request)
         request["product_images"] = []
         request["product_image"] = None
+        request["product_detail_images"] = []
+        request["product_composition_images"] = []
         st.session_state[sk("product_image_request")] = request
+    maybe_update_current_planner_session()
 
 
 def _clear_layout_asset_selection() -> None:
@@ -344,6 +835,7 @@ def _clear_layout_asset_selection() -> None:
         request["selected_layout_assets_by_type"] = {}
         request["style_reference_images"] = []
         st.session_state[sk("product_image_request")] = request
+    maybe_update_current_planner_session()
 
 
 def _selected_layout_assets_by_type() -> Dict[str, str]:
@@ -412,6 +904,14 @@ def _render_layout_asset_info(asset) -> None:
         caption = f"{caption} · {tag_hint}"
     st.markdown(f"**{asset.display_name}**")
     st.caption(f"{caption} · `{asset.asset_id}`")
+    ref_sources = _layout_asset_reference_sources(asset)
+    if ref_sources:
+        _render_reference_image_grid(
+            ref_sources,
+            key_prefix=f"layout_asset_{asset.asset_id}",
+        )
+    elif asset.source == "builtin":
+        st.caption("无参考图（纯文字规则）")
 
 
 def _layout_asset_slot_caption(image_types: list) -> str:
@@ -559,6 +1059,12 @@ def _render_layout_asset_library() -> None:
             )
             editor_nonce = int(st.session_state.get("layout_dsl_editor_nonce") or 0)
             preview_asset = LayoutAsset.from_dict(preview)
+            upload_paths = list(st.session_state.get("layout_upload_paths") or [])
+            if upload_paths:
+                _render_reference_image_grid(
+                    _paths_to_display_sources(upload_paths),
+                    key_prefix=f"layout_upload_preview_{editor_nonce}",
+                )
             display_name, prompt_fragment_zh = _render_layout_asset_zh_editor(
                 preview_asset,
                 key_prefix=f"layout_dsl_preview_{editor_nonce}",
@@ -581,14 +1087,7 @@ def _render_layout_asset_library() -> None:
                         tags=tags,
                     )
                     upload_paths = list(st.session_state.get("layout_upload_paths") or [])
-                    storage = VisualAssetStorage()
-                    image_bytes = None
-                    if upload_paths:
-                        try:
-                            image_bytes = Path(upload_paths[0]).read_bytes()
-                        except OSError:
-                            image_bytes = None
-                    saved = storage.save_layout_asset(asset, image_bytes=image_bytes)
+                    saved = _save_layout_asset_with_upload_paths(asset, upload_paths)
                     st.session_state["layout_dsl_preview"] = ""
                     st.session_state["layout_upload_paths"] = []
                     st.success(f"已入库排版资产：{saved.display_name} ({saved.asset_id})")
@@ -604,6 +1103,7 @@ def _render_per_type_layout_pickers() -> Dict[str, str]:
     template_overrides = dict(mget("template_overrides") or {})
 
     st.caption("已与当前模板默认排版一致；此处仅选择替代排版（如我的资产）。")
+    render_page_section_hint("layout_reference")
 
     for image_type in _active_image_types():
         slot_label = _active_image_labels().get(image_type, image_type)
@@ -639,6 +1139,16 @@ def _render_per_type_layout_pickers() -> Dict[str, str]:
             if preview:
                 preview_text = preview if len(preview) <= 160 else f"{preview[:160]}…"
                 st.caption(preview_text)
+            try:
+                selected_asset = get_layout_asset(selected_id)
+                ref_sources = _layout_asset_reference_sources(selected_asset)
+                if ref_sources:
+                    _render_reference_image_grid(
+                        ref_sources,
+                        key_prefix=f"layout_pick_{image_type}_{selected_id}_{gallery_nonce}",
+                    )
+            except KeyError:
+                pass
 
     st.session_state[sk("selected_layout_assets_by_type")] = updated
     with st.expander("管理排版素材库", expanded=False):
@@ -648,6 +1158,8 @@ def _render_per_type_layout_pickers() -> Dict[str, str]:
         if st.button("清空全部排版选择", key="btn_clear_layout_assets"):
             _clear_layout_asset_selection()
             st.rerun()
+    if mget("product_image_plan"):
+        maybe_update_current_planner_session()
     return updated
 
 
@@ -668,6 +1180,139 @@ def _human_revision_from_session() -> HumanRevision:
 
 def _save_human_revision_to_session(revision: HumanRevision) -> None:
     st.session_state[sk("human_revision")] = revision.to_dict()
+
+
+def _is_wan_image_provider() -> bool:
+    from src.core.settings import get_image_generation_settings
+
+    settings = _load_fresh_settings()
+    img_cfg = get_image_generation_settings(settings)
+    return bool(img_cfg and str(getattr(img_cfg, "provider", "") or "").strip() == "wan_image")
+
+
+def _clear_variant_iteration_base(revision: HumanRevision) -> None:
+    revision.variant_iteration_base = {}
+
+
+def _count_generated_images(generated: Any) -> int:
+    if not isinstance(generated, dict):
+        return 0
+    total = 0
+    for slots in generated.values():
+        if isinstance(slots, dict):
+            total += len(slots)
+    return total
+
+
+def _invalidate_generated_images_after_copy_change() -> bool:
+    """Clear stale PNGs when template copy or marketplace changes."""
+    generated = mget("product_image_generated") or {}
+    if not _count_generated_images(generated):
+        return False
+    st.session_state[sk("product_image_generated")] = {}
+    st.session_state[sk("product_image_status")] = _initial_variant_status()
+    st.session_state[sk("product_image_copy")] = {}
+    st.session_state[sk("product_image_prompts")] = {}
+    st.session_state[sk("product_image_prompt_zh_cache")] = {}
+    revision = _human_revision_from_session()
+    revision.variant_iteration_base = {}
+    revision.prompt_overrides = {}
+    revision.prompt_zh_overrides = {}
+    _save_human_revision_to_session(revision)
+    st.session_state["_copy_change_invalidated_images"] = True
+    return True
+
+
+def _show_copy_change_invalidation_hint() -> None:
+    if st.session_state.pop("_copy_change_invalidated_images", False):
+        st.warning(
+            "站点或模板文案已更新，历史生成图已清空。"
+            "请点「重新预览」或各槽位「重新生成」重新生图。"
+        )
+
+
+def _show_planner_restore_hint() -> None:
+    count = st.session_state.pop("_planner_restore_generated_count", None)
+    if count:
+        st.info(
+            f"已恢复 {int(count)} 张历史生成图。"
+            "若修改站点或模板文案，请点「重新预览」重新生图，避免画廊仍展示旧语言成图。"
+        )
+
+
+def _set_variant_iteration_base(
+    revision: HumanRevision,
+    image_type: str,
+    variant_index: int,
+    file_path: str,
+) -> None:
+    revision.variant_iteration_base.setdefault(image_type, {})[variant_index] = file_path
+
+
+def _apply_iteration_base_for_wan(
+    revision: HumanRevision,
+    image_type: str,
+    variant_index: int,
+    file_path: str,
+) -> bool:
+    if not _is_wan_image_provider():
+        revision.variant_iteration_base.pop(image_type, None)
+        return False
+    path = Path(file_path)
+    if not path.exists():
+        return False
+    _set_variant_iteration_base(
+        revision,
+        image_type,
+        variant_index,
+        str(path.resolve()),
+    )
+    return True
+
+
+def _slot_generated_file_path(image_type: str, variant_index: int = 0) -> Optional[str]:
+    generated = mget("product_image_generated") or {}
+    slot = generated.get(image_type) or {}
+    item = slot.get(variant_index)
+    if not item:
+        return None
+    path = str(item.get("file_path") or "").strip()
+    if not path or not Path(path).exists():
+        return None
+    return path
+
+
+def _can_show_modify_image_button(image_type: str, variant_index: int = 0) -> bool:
+    return _is_wan_image_provider() and _slot_generated_file_path(image_type, variant_index) is not None
+
+
+def _gallery_zh_changed(
+    edited_zh_clean: str,
+    baseline_zh: str,
+) -> bool:
+    return (
+        bool(edited_zh_clean)
+        and edited_zh_clean not in {"暂无 Prompt", "翻译失败，请稍后重试或点击刷新翻译。"}
+        and edited_zh_clean != (baseline_zh or "").strip()
+    )
+
+
+def _gallery_regen_has_substantive_changes(
+    revision: HumanRevision,
+    image_type: str,
+    variant_index: int,
+    *,
+    edited_zh_clean: str,
+    baseline_zh: str,
+    variant_notes: str,
+    previous_variant_notes: str,
+) -> bool:
+    if _gallery_zh_changed(edited_zh_clean, baseline_zh):
+        return True
+    if (variant_notes or "").strip() != (previous_variant_notes or "").strip():
+        return True
+    override = revision.prompt_overrides.get(image_type, {}).get(variant_index)
+    return bool(str(override or "").strip())
 
 
 def _prompt_digest(english_prompt: str) -> str:
@@ -764,9 +1409,150 @@ def _sync_personas_scenes_from_image_plan(plan: Dict[str, Any]) -> None:
     plan["scenes"] = _unique_plan_field_values(image_plan, "scene")
 
 
+def _layout_asset_id_for_slot(plan_dict: Optional[Dict[str, Any]], image_type: str) -> str:
+    if not plan_dict:
+        return ""
+    ref = (plan_dict.get("layout_reference_by_type") or {}).get(image_type) or {}
+    if not isinstance(ref, dict):
+        return ""
+    asset_ids = ref.get("source_asset_ids") or []
+    if not asset_ids:
+        return ""
+    return str(asset_ids[0] or "").strip()
+
+
+def _slot_layout_changed(
+    old_plan: Optional[Dict[str, Any]],
+    new_plan: Dict[str, Any],
+    image_type: str,
+) -> bool:
+    return _layout_asset_id_for_slot(old_plan, image_type) != _layout_asset_id_for_slot(
+        new_plan, image_type
+    )
+
+
+def _apply_layout_reference_to_plan_descriptions(
+    plan_dict: Dict[str, Any],
+    *,
+    refresh: bool,
+) -> Dict[str, Any]:
+    if not refresh:
+        return plan_dict
+    result = copy.deepcopy(plan_dict)
+    layout_by_type = result.get("layout_reference_by_type") or {}
+    updated_items: List[Dict[str, Any]] = []
+    for item in result.get("image_plan") or []:
+        if not isinstance(item, dict):
+            continue
+        updated = copy.deepcopy(item)
+        image_type = str(item.get("image_type") or "")
+        ref = layout_by_type.get(image_type) or {}
+        brief = ""
+        if isinstance(ref, dict):
+            brief = str(
+                ref.get("layout_reference_brief_zh") or ref.get("layout_reference_brief") or ""
+            ).strip()
+        if brief:
+            updated["description"] = apply_layout_brief_to_description(
+                str(item.get("description") or ""),
+                brief,
+            )
+        updated_items.append(updated)
+    result["image_plan"] = updated_items
+    return result
+
+
+def _plan_has_layout_reference(plan_dict: Dict[str, Any]) -> bool:
+    layout_by_type = plan_dict.get("layout_reference_by_type") or {}
+    if not isinstance(layout_by_type, dict) or not layout_by_type:
+        return False
+    for ref in layout_by_type.values():
+        if not isinstance(ref, dict):
+            continue
+        if str(ref.get("layout_reference_brief_zh") or ref.get("layout_reference_brief") or "").strip():
+            return True
+    return False
+
+
+def _backfill_plan_layout_reference(
+    plan_dict: Dict[str, Any],
+    request_dict: Optional[Dict[str, Any]] = None,
+    *,
+    generation_mode: str | None = None,
+    layout_assets_by_type: Optional[Dict[str, str]] = None,
+) -> Dict[str, Any]:
+    """Rebuild layout_reference_by_type for legacy snapshots missing layout metadata."""
+    if _plan_has_layout_reference(plan_dict):
+        return plan_dict
+
+    mode = normalize_generation_mode(generation_mode or current_mode())
+    allowed_types = allowed_image_types_for_mode(mode)
+    request = request_dict or {}
+    layout_selection = normalize_selected_layout_assets_by_type(
+        layout_assets_by_type
+        if layout_assets_by_type is not None
+        else (mget("selected_layout_assets_by_type") or request.get("selected_layout_assets_by_type")),
+        selected_layout_asset_ids=list(request.get("selected_layout_asset_ids") or []),
+        allowed_image_types=list(allowed_types),
+    )
+    layout_by_type = resolve_layout_by_image_type(
+        assets_by_type=layout_selection,
+        allowed_image_types=allowed_types,
+    )
+    bindings = plan_dict.get("default_template_bindings") or default_bindings_for_image_types(
+        list(allowed_types),
+        generation_mode=mode,
+    )
+    layout_by_type = merge_layout_by_type_with_variant_defaults(
+        layout_by_type,
+        bindings,
+        allowed_image_types=allowed_types,
+    )
+
+    result = copy.deepcopy(plan_dict)
+    result["layout_reference_by_type"] = {
+        image_type: ref.to_dict() for image_type, ref in layout_by_type.items()
+    }
+    if not result.get("default_template_bindings"):
+        result["default_template_bindings"] = dict(bindings)
+    return result
+
+
+def finalize_restored_planner_state(mode: str | None = None) -> None:
+    """After planner snapshot restore: sync layout, descriptions, request, and widget epoch."""
+    active_mode = normalize_generation_mode(mode or current_mode())
+    layout_by_type = dict(mget("selected_layout_assets_by_type", active_mode) or {})
+    request = dict(mget("product_image_request", active_mode) or {})
+    request["selected_layout_assets_by_type"] = layout_by_type
+    request["selected_layout_asset_ids"] = []
+    mset("product_image_request", request, active_mode)
+
+    plan = mget("product_image_plan", active_mode)
+    if isinstance(plan, dict) and plan:
+        plan = _backfill_plan_layout_reference(
+            plan,
+            request,
+            generation_mode=active_mode,
+            layout_assets_by_type=layout_by_type,
+        )
+        plan = _apply_layout_reference_to_plan_descriptions(plan, refresh=True)
+        mset("product_image_plan", plan, active_mode)
+
+    restored_epoch = int(mget("plan_form_epoch", active_mode) or 0)
+    mset("plan_form_epoch", restored_epoch + 1, active_mode)
+    _sync_request_from_session()
+
+    generated = mget("product_image_generated", active_mode) or {}
+    restore_count = _count_generated_images(generated)
+    if restore_count:
+        st.session_state["_planner_restore_generated_count"] = restore_count
+
+
 def _merge_plan_preserving_edits(
     old_plan: Optional[Dict[str, Any]],
     new_plan: Dict[str, Any],
+    *,
+    layout_changed: bool = False,
 ) -> Dict[str, Any]:
     """Keep non-empty employee-edited fields when re-running creative planning."""
     if not old_plan:
@@ -797,13 +1583,28 @@ def _merge_plan_preserving_edits(
         if not isinstance(item, dict):
             continue
         updated = copy.deepcopy(item)
-        old_item = old_items.get(str(item.get("image_type")))
+        image_type = str(item.get("image_type") or "")
+        old_item = old_items.get(image_type)
+        refresh_description = layout_changed or _slot_layout_changed(old_plan, merged, image_type)
         if old_item:
-            for field_key in ("persona", "scene", "description", "width", "height"):
-                if field_key in ("width", "height"):
+            for field_key in (
+                "persona",
+                "scene",
+                "description",
+                "width",
+                "height",
+                "size_mode",
+                "size_tier",
+                "size_ratio",
+                "size_b_width",
+                "size_b_height",
+            ):
+                if field_key in ("width", "height", "size_b_width", "size_b_height"):
                     old_value = int(old_item.get(field_key) or 0)
                     if old_value > 0:
                         updated[field_key] = old_value
+                    continue
+                if field_key == "description" and refresh_description:
                     continue
                 if str(old_item.get(field_key) or "").strip():
                     updated[field_key] = old_item[field_key]
@@ -832,6 +1633,33 @@ def _get_selected_image_types(plan_dict: Optional[Dict[str, Any]]) -> List[str]:
     return list(_active_image_types())
 
 
+def _image_types_with_generated_results() -> List[str]:
+    """Return image types that have at least one generated file on disk."""
+    generated = mget("product_image_generated") or {}
+    visible: List[str] = []
+    for image_type, slots in generated.items():
+        if image_type not in _active_image_types():
+            continue
+        if not isinstance(slots, dict):
+            continue
+        for item in slots.values():
+            if not isinstance(item, dict):
+                continue
+            path = str(item.get("file_path") or "").strip()
+            if path and Path(path).exists():
+                visible.append(str(image_type))
+                break
+    return visible
+
+
+def _gallery_visible_image_types(plan_dict: Optional[Dict[str, Any]]) -> List[str]:
+    """Union of currently selected types and types with existing generated images."""
+    selected = set(_get_selected_image_types(plan_dict))
+    generated = set(_image_types_with_generated_results())
+    combined = selected | generated
+    return [image_type for image_type in _active_image_types() if image_type in combined]
+
+
 def _parse_product_info(text: str) -> Tuple[str, str]:
     """自由文本：首行非空内容作为 product_name，全文作为 selling_points。"""
     stripped = (text or "").strip()
@@ -851,11 +1679,14 @@ def _format_product_info_for_ui(product_name: str, selling_points: Optional[str]
 
 def _build_request(
     product_info: str,
-    product_image_paths: List[str],
+    product_detail_paths: List[str],
+    product_composition_paths: Optional[List[str]] = None,
+    forbidden_elements: Optional[str] = None,
 ) -> ProductImageRequest:
     product_name, selling_points = _parse_product_info(product_info)
-    paths = list(product_image_paths or [])
-    primary = paths[0] if paths else None
+    detail_paths = list(product_detail_paths or [])
+    composition_paths = list(product_composition_paths or [])
+    primary = detail_paths[0] if detail_paths else (composition_paths[0] if composition_paths else None)
     selected = list(st.session_state.get("selected_style_ids") or [])
     if not selected:
         default_id = default_shop_style_id()
@@ -870,17 +1701,22 @@ def _build_request(
     marketplace_site_id = str(
         st.session_state.get("selected_marketplace_site_id") or default_marketplace_site_id()
     ).strip() or default_marketplace_site_id()
+    style_ref_path = resolve_style_reference_path_for_session()
     return ProductImageRequest(
         product_name=product_name,
         product_image=primary,
-        product_images=paths,
+        product_images=detail_paths,
+        product_detail_images=detail_paths,
+        product_composition_images=composition_paths,
         selling_points=selling_points or None,
+        forbidden_elements=(forbidden_elements or "").strip() or None,
         generation_mode=mode,
         task=task_label_for_mode(mode),
-        style_reference_images=[],
+        style_reference_images=[style_ref_path] if style_ref_path else [],
         selected_layout_asset_ids=[],
         selected_layout_assets_by_type=layout_by_type,
         selected_style_ids=selected,
+        style_edit_state=get_style_edit_state().to_dict(),
         marketplace_site_id=marketplace_site_id,
         template_overrides=dict(mget("template_overrides") or {}),
         template_inputs_map=dict(mget("template_inputs_map") or {}),
@@ -893,13 +1729,17 @@ def _request_to_dict(request: ProductImageRequest) -> Dict[str, Any]:
         "product_name": request.product_name,
         "product_image": request.product_image,
         "product_images": request.product_images,
+        "product_detail_images": request.product_detail_images,
+        "product_composition_images": request.product_composition_images,
         "selling_points": request.selling_points,
+        "forbidden_elements": request.forbidden_elements,
         "generation_mode": request.generation_mode,
         "task": request.task,
         "style_reference_images": request.style_reference_images,
         "selected_layout_asset_ids": request.selected_layout_asset_ids,
         "selected_layout_assets_by_type": dict(request.selected_layout_assets_by_type),
         "selected_style_ids": request.selected_style_ids,
+        "style_edit_state": dict(request.style_edit_state or {}),
         "marketplace_site_id": request.marketplace_site_id,
         "template_overrides": request.template_overrides,
         "template_inputs_map": request.template_inputs_map,
@@ -924,11 +1764,28 @@ def _render_product_info() -> str:
         "**商品信息**（可自由填写商品名、材质、工艺、外观、核心功能、目标用户、"
         "使用场景、用户痛点、差异化优势等）"
     )
+    render_page_section_hint("product_info")
     return st.text_area(
         "商品信息",
         height=140,
         key="pimg_product_info",
         placeholder="例如：\n保温杯\n材质：316 不锈钢\n工艺：真空双层\n核心功能：12 小时保温",
+        label_visibility="collapsed",
+    )
+
+
+def _render_forbidden_elements() -> str:
+    saved_request = mget("product_image_request") or {}
+    saved_value = str(saved_request.get("forbidden_elements") or "").strip()
+    if "pimg_forbidden_elements" not in st.session_state and saved_value:
+        st.session_state["pimg_forbidden_elements"] = saved_value
+    st.markdown("**禁用元素**（可选，不允许出现在任何生成图里）")
+    render_page_section_hint("forbidden_elements")
+    return st.text_area(
+        "禁用元素",
+        height=80,
+        key="pimg_forbidden_elements",
+        placeholder="例如：竞品 logo、水印、二维码、多余人物、宠物、文字贴纸",
         label_visibility="collapsed",
     )
 
@@ -939,6 +1796,9 @@ def _sync_request_from_session() -> Optional[ProductImageRequest]:
         return None
     request_dict = dict(request_dict)
     request_dict["selected_style_ids"] = list(st.session_state.get("selected_style_ids") or [])
+    request_dict["style_edit_state"] = get_style_edit_state().to_dict()
+    style_ref_path = resolve_style_reference_path_for_session()
+    request_dict["style_reference_images"] = [style_ref_path] if style_ref_path else []
     request_dict["marketplace_site_id"] = str(
         st.session_state.get("selected_marketplace_site_id") or default_marketplace_site_id()
     ).strip() or default_marketplace_site_id()
@@ -947,6 +1807,11 @@ def _sync_request_from_session() -> Optional[ProductImageRequest]:
     request_dict["template_overrides"] = copy.deepcopy(mget("template_overrides") or {})
     request_dict["template_inputs_map"] = copy.deepcopy(mget("template_inputs_map") or {})
     request_dict["human_revision"] = _human_revision_from_session().to_dict()
+    forbidden_raw = str(st.session_state.get("pimg_forbidden_elements") or "").strip()
+    if forbidden_raw:
+        request_dict["forbidden_elements"] = forbidden_raw
+    elif request_dict.get("forbidden_elements"):
+        request_dict["forbidden_elements"] = str(request_dict.get("forbidden_elements") or "").strip() or None
     st.session_state[sk("product_image_request")] = request_dict
     return _request_from_dict(request_dict)
 
@@ -1035,6 +1900,7 @@ def _run_auto_template_fill(
         st.session_state[sk("template_inputs_sync_digest")] = inputs_map_digest(fill_result.inputs_map)
         st.session_state[sk("template_form_epoch")] = int(mget("template_form_epoch") or 0) + 1
         st.session_state[sk("plan_generated_marketplace_site_id")] = request.marketplace_site_id
+        _invalidate_generated_images_after_copy_change()
         _sync_request_from_session()
 
     progress_bar.progress(1.0, text="✅ 模板与动态表单已就绪")
@@ -1134,6 +2000,7 @@ def _run_image_generation(
         settings=settings,
         output_dir=Path(output_dir) if output_dir else None,
     )
+    planning_dict = normalize_plan_dimensions(dict(planning_dict))
     planning = CreativePlanningResult.from_dict(planning_dict)
 
     targets = image_types or list(_active_image_types())
@@ -1216,6 +2083,7 @@ def _run_image_generation(
             status_text.warning(f"生成完成，{failed_count} 张图片失败。")
         else:
             status_text.success("全部图片生成成功。")
+        maybe_update_current_planner_session()
         return failed_count == 0
     except Exception as exc:
         status_text.error(f"图片生成失败：{exc}")
@@ -1224,6 +2092,12 @@ def _run_image_generation(
             if st.session_state[sk("product_image_status")].get(status_key) == "running":
                 st.session_state[sk("product_image_status")][status_key] = "failed"
         return False
+    finally:
+        revision = _human_revision_from_session()
+        if revision.variant_iteration_base:
+            _clear_variant_iteration_base(revision)
+            _save_human_revision_to_session(revision)
+            _sync_request_from_session()
 
 
 def _launch_image_generation(
@@ -1248,6 +2122,10 @@ def _launch_image_generation(
     if not selected:
         st.error("请至少勾选 1 个图片类型。")
         return
+    revision = _human_revision_from_session()
+    _clear_variant_iteration_base(revision)
+    _save_human_revision_to_session(revision)
+    request = _sync_request_from_session() or request
     progress_bar = st.progress(0, text=progress_label)
     status_text = st.empty()
     _run_image_generation(
@@ -1258,7 +2136,7 @@ def _launch_image_generation(
         image_types=selected,
         variant_indices=variant_indices,
         skip_success=skip_success,
-        output_dir=st.session_state.get("product_image_output_dir") or None,
+        output_dir=mget("product_image_output_dir") or None,
     )
 
 
@@ -1281,15 +2159,17 @@ def _slot_preview_button_config(status: str) -> Tuple[str, bool]:
     return "生成首图", True
 
 
-def _launch_slot_preview(image_type: str, *, skip_success: bool) -> None:
+def _launch_slot_preview(
+    image_type: str,
+    *,
+    skip_success: bool,
+    planning_dict: Dict[str, Any],
+) -> None:
     request = _sync_request_from_session()
     if not request:
         st.error("请求上下文丢失，请重新生成创意方案。")
         return
-    plan_dict = _current_plan_dict()
-    if not plan_dict:
-        st.error("创意方案不存在，请先生成创意方案。")
-        return
+    plan_dict = planning_dict
     selected = _get_selected_image_types(plan_dict)
     if image_type not in selected:
         st.error("该槽位未勾选，无法生成。")
@@ -1302,6 +2182,11 @@ def _launch_slot_preview(image_type: str, *, skip_success: bool) -> None:
     preview_hint = "两种尺寸" if current_mode() == "aplus" else "首图"
     progress_bar = st.progress(0, text=f"正在生成 {slot_label} {preview_hint}…")
     status_text = st.empty()
+    if not skip_success:
+        revision = _human_revision_from_session()
+        _clear_variant_iteration_base(revision)
+        _save_human_revision_to_session(revision)
+        request = _sync_request_from_session() or request
     _run_image_generation(
         request=request,
         planning_dict=plan_dict,
@@ -1310,8 +2195,57 @@ def _launch_slot_preview(image_type: str, *, skip_success: bool) -> None:
         image_types=[image_type],
         variant_indices=_preview_variant_indices() if current_mode() == "aplus" else [0],
         skip_success=skip_success,
-        output_dir=st.session_state.get("product_image_output_dir") or None,
+        output_dir=mget("product_image_output_dir") or None,
     )
+
+
+def _launch_slot_modify(
+    image_type: str,
+    *,
+    planning_dict: Dict[str, Any],
+) -> None:
+    request = _sync_request_from_session()
+    if not request:
+        st.error("请求上下文丢失，请重新生成创意方案。")
+        return
+    plan_dict = planning_dict
+    selected = _get_selected_image_types(plan_dict)
+    if image_type not in selected:
+        st.error("该槽位未勾选，无法修改。")
+        return
+    if not _resolved_template_id_for_slot(plan_dict, image_type):
+        slot_label = _active_image_labels().get(image_type, image_type)
+        st.error(f"「{slot_label}」尚未选择模板，请先配置模板文案。")
+        return
+    base_path = _slot_generated_file_path(image_type, 0)
+    if not base_path:
+        st.error("未找到可用的上一张成图，请先生成首图。")
+        return
+    revision = _human_revision_from_session()
+    variant_indices = (
+        _preview_variant_indices() if current_mode() == "aplus" else [0]
+    )
+    if not _apply_iteration_base_for_wan(revision, image_type, 0, base_path):
+        st.error("当前 Provider 不支持图生图修改，或未找到成图文件。")
+        return
+    _clear_gallery_revision_for_slot(revision, image_type, variant_indices)
+    _save_human_revision_to_session(revision)
+    _sync_request_from_session()
+    slot_label = _STATUS_SHORT_LABELS.get(image_type, image_type)
+    preview_hint = "两种尺寸" if current_mode() == "aplus" else "首图"
+    progress_bar = st.progress(0, text=f"正在修改 {slot_label} {preview_hint}…")
+    status_text = st.empty()
+    _run_image_generation(
+        request=_sync_request_from_session() or request,
+        planning_dict=plan_dict,
+        progress_bar=progress_bar,
+        status_text=status_text,
+        image_types=[image_type],
+        variant_indices=variant_indices,
+        skip_success=False,
+        output_dir=mget("product_image_output_dir") or None,
+    )
+    st.rerun()
 
 
 def _status_icon(status: str) -> str:
@@ -1324,31 +2258,26 @@ def _status_icon(status: str) -> str:
     return "○"
 
 
-def _brand_style_label(label: str) -> str:
-    """Map shop-style labels to brand wording for dashboard display only."""
-    return (label or "").replace("店铺", "品牌")
+def _clear_template_copy_zh_translate_cache() -> None:
+    st.session_state[sk("template_copy_zh_translate_cache")] = {}
 
 
-def _render_shop_style_picker() -> str:
-    """Render shop style selectbox; update session and return selected style_id."""
-    all_styles = list_styles()
-    style_ids = [s.style_id for s in all_styles]
-    style_labels = {s.style_id: (s.shop_label or s.display_name) for s in all_styles}
-
-    current_ids = list(st.session_state.get("selected_style_ids") or [])
-    current_id = current_ids[0] if current_ids else default_shop_style_id()
-    if current_id not in style_ids and style_ids:
-        current_id = style_ids[0]
-
-    selected_id = st.selectbox(
-        "选择品牌风格",
-        options=style_ids,
-        index=style_ids.index(current_id) if current_id in style_ids else 0,
-        format_func=lambda sid: _brand_style_label(style_labels.get(sid, sid)),
-        key="pimg_shop_style_select",
-    )
-    st.session_state["selected_style_ids"] = [selected_id]
-    return selected_id
+def _process_pending_marketplace_refill() -> None:
+    if not st.session_state.pop("_pending_marketplace_refill", False):
+        return
+    plan_dict = mget("product_image_plan")
+    if not plan_dict:
+        return
+    request = _sync_request_from_session()
+    if not request:
+        st.warning("请求上下文缺失，无法按新站点重填模板文案。请重新生成创意方案。")
+        return
+    _clear_template_copy_zh_translate_cache()
+    progress_bar = st.progress(0, text="正在按新站点重填模板文案…")
+    status_text = st.empty()
+    _run_auto_template_fill(request, plan_dict, progress_bar, status_text)
+    maybe_update_current_planner_session()
+    st.rerun()
 
 
 def _render_marketplace_picker() -> str:
@@ -1372,13 +2301,13 @@ def _render_marketplace_picker() -> str:
                 site.display_name,
                 key=f"pimg_marketplace_{site.site_id}",
                 type="primary" if site.site_id == current_id else "secondary",
-                use_container_width=True,
+                width="stretch",
             ):
                 if site.site_id != current_id:
                     st.session_state["selected_marketplace_site_id"] = site.site_id
+                    st.session_state["_pending_marketplace_refill"] = True
                     st.rerun()
 
-    st.session_state["selected_marketplace_site_id"] = current_id
     marketplace = get_marketplace(current_id)
     st.caption(f"图上文案语言：{marketplace.language_name}")
     return current_id
@@ -1393,6 +2322,8 @@ def _show_shop_style_change_hint(current_style_id: str) -> None:
 
 
 def _show_marketplace_change_hint(current_site_id: str) -> None:
+    if st.session_state.get("_pending_marketplace_refill"):
+        return
     if not mget("template_inputs_map"):
         return
     generated_id = str(mget("plan_generated_marketplace_site_id") or "").strip()
@@ -1401,7 +2332,7 @@ def _show_marketplace_change_hint(current_site_id: str) -> None:
         current_name = get_marketplace(current_site_id).display_name
         st.info(
             f"应用站点已从「{generated_name}」变更为「{current_name}」，"
-            "请重新点击「生成创意方案」，或使用「重新填充模板文案」按钮。"
+            "自动重填未完成；请重新点击「生成创意方案」，或使用「重新填充模板文案」按钮。"
         )
 
 
@@ -1414,39 +2345,142 @@ def _show_layout_change_hint(current_digest: str) -> None:
         st.info("排版参考已变更，请重新点击「生成创意方案」以更新 AI 创意方案。")
 
 
+def _sync_image_plan_from_widget_state(
+    image_plan: List[Dict[str, Any]],
+    *,
+    plan_epoch: int,
+) -> List[Dict[str, Any]]:
+    """Read persona/scene/description/width/height from st.session_state widget keys."""
+    synced: List[Dict[str, Any]] = []
+    for index, item in enumerate(image_plan):
+        if not isinstance(item, dict):
+            continue
+        image_type = str(item.get("image_type") or "")
+        if not image_type:
+            synced.append(dict(item))
+            continue
+        entry = dict(item)
+        persona_key = f"plan_item_persona_{image_type}_{index}_{plan_epoch}"
+        scene_key = f"plan_item_scene_{image_type}_{index}_{plan_epoch}"
+        desc_key = f"plan_item_desc_{image_type}_{index}_{plan_epoch}"
+        if persona_key in st.session_state:
+            entry["persona"] = st.session_state[persona_key]
+        if scene_key in st.session_state:
+            entry["scene"] = st.session_state[scene_key]
+        if desc_key in st.session_state:
+            entry["description"] = normalize_plan_description(
+                migrate_plan_description_labels(str(st.session_state[desc_key]))
+            )
+        width_key = f"plan_item_width_{image_type}_{index}_{plan_epoch}"
+        height_key = f"plan_item_height_{image_type}_{index}_{plan_epoch}"
+        if width_key in st.session_state:
+            entry["width"] = int(st.session_state[width_key])
+        if height_key in st.session_state:
+            entry["height"] = int(st.session_state[height_key])
+        shared_height_key = f"plan_size_height_{image_type}_{index}_{plan_epoch}"
+        if shared_height_key in st.session_state:
+            shared_height = int(st.session_state[shared_height_key])
+            defaults = normalize_item_size_profiles(item, image_type)
+            profile_dicts: List[Dict[str, Any]] = []
+            for profile_index, profile in enumerate(defaults):
+                profile_width_key = (
+                    f"plan_size_width_{image_type}_{index}_{profile_index}_{plan_epoch}"
+                )
+                width = int(st.session_state.get(profile_width_key, profile.width))
+                profile_id = profile.profile_id or f"size_{chr(97 + profile_index)}"
+                profile_dicts.append(
+                    {
+                        "profile_id": profile_id,
+                        "label": f"{width}×{shared_height}",
+                        "width": width,
+                        "height": shared_height,
+                    }
+                )
+            if profile_dicts:
+                entry["size_profiles"] = profile_dicts
+                entry["width"] = profile_dicts[0]["width"]
+                entry["height"] = shared_height
+        synced.append(entry)
+    return synced
+
+
+def _clear_gallery_revision_for_slot(
+    revision: HumanRevision,
+    image_type: str,
+    variant_indices: List[int],
+) -> None:
+    """Clear gallery prompt overrides for slot modify; keep slot_layout_rules_text."""
+    for variant_index in variant_indices:
+        if (
+            image_type in revision.prompt_overrides
+            and variant_index in revision.prompt_overrides[image_type]
+        ):
+            del revision.prompt_overrides[image_type][variant_index]
+        if (
+            image_type in revision.variant_revision_notes
+            and variant_index in revision.variant_revision_notes[image_type]
+        ):
+            del revision.variant_revision_notes[image_type][variant_index]
+        if (
+            image_type in revision.prompt_zh_overrides
+            and variant_index in revision.prompt_zh_overrides[image_type]
+        ):
+            del revision.prompt_zh_overrides[image_type][variant_index]
+    for attr in ("prompt_overrides", "variant_revision_notes", "prompt_zh_overrides"):
+        bucket = getattr(revision, attr)
+        if image_type in bucket and not bucket[image_type]:
+            bucket.pop(image_type, None)
+
+
+def _commit_creative_plan_state(
+    updated_plan: Dict[str, Any],
+    *,
+    overrides: Dict[str, str],
+    inputs_map: Dict[str, Dict[str, Any]],
+) -> None:
+    st.session_state[sk("product_image_plan")] = updated_plan
+    st.session_state[sk("template_overrides")] = overrides
+    st.session_state[sk("template_inputs_map")] = inputs_map
+    _sync_request_from_session()
+    maybe_update_current_planner_session()
+
+
 def _render_creative_plan(plan_dict: Dict[str, Any]) -> None:
     analysis = plan_dict.get("product_analysis") or {}
     overrides: Dict[str, str] = dict(mget("template_overrides") or {})
     inputs_map: Dict[str, Dict[str, Any]] = dict(mget("template_inputs_map") or {})
     form_epoch = _template_form_epoch()
+    plan_epoch = _plan_form_epoch()
 
     with st.container(border=True):
         st.markdown("**商品分析**")
+        render_page_section_hint("product_analysis")
         col1, col2 = st.columns(2)
         with col1:
             category = st.text_input(
                 "品类",
                 value=str(analysis.get("category") or ""),
-                key="plan_analysis_category",
+                key=f"plan_analysis_category_{plan_epoch}",
             )
             material = st.text_input(
                 "材质",
                 value=str(analysis.get("material") or ""),
-                key="plan_analysis_material",
+                key=f"plan_analysis_material_{plan_epoch}",
             )
         with col2:
             benefit = st.text_input(
                 "核心卖点",
                 value=str(analysis.get("benefit") or ""),
-                key="plan_analysis_benefit",
+                key=f"plan_analysis_benefit_{plan_epoch}",
             )
             differentiators = st.text_input(
                 "竞品差异",
                 value=str(analysis.get("differentiators") or ""),
-                key="plan_analysis_differentiators",
+                key=f"plan_analysis_differentiators_{plan_epoch}",
             )
 
         st.markdown("**图片规划**")
+        render_page_section_hint("image_plan_selection")
         current_selected = _get_selected_image_types(plan_dict)
         st.caption(
             "在各槽位左侧勾选需要生成的图片类型（至少 1 项；未勾选仍可编辑规划与模板，但不生图）。"
@@ -1460,6 +2494,7 @@ def _render_creative_plan(plan_dict: Dict[str, Any]) -> None:
                 continue
             image_type = str(item.get("image_type") or "")
             label = _STATUS_SHORT_LABELS.get(image_type, image_type)
+            item = _refresh_plan_item_from_session(plan_dict, image_type, item)
             size_profile_dicts: List[Dict[str, Any]] = []
             col_chk, col_slot = st.columns([1, 11], gap="small")
             with col_chk:
@@ -1474,19 +2509,21 @@ def _render_creative_plan(plan_dict: Dict[str, Any]) -> None:
                     f"{label} — 规划与模板文案",
                     expanded=_plan_slot_is_open(image_type),
                 ):
+                    render_stage_impact_hint(slot_overview_hint(image_type))
                     col_plan, col_copy = st.columns([1, 1], gap="large")
                     with col_plan:
                         st.markdown("**创意规划**")
+                        render_stage_impact_hint(slot_creative_hint(image_type))
                         persona = st.text_input(
                             "用户画像",
                             value=str(item.get("persona") or ""),
-                            key=f"plan_item_persona_{image_type}_{index}",
+                            key=f"plan_item_persona_{image_type}_{index}_{plan_epoch}",
                             on_change=keep_open,
                         )
                         scene = st.text_input(
                             "使用场景",
                             value=str(item.get("scene") or ""),
-                            key=f"plan_item_scene_{image_type}_{index}",
+                            key=f"plan_item_scene_{image_type}_{index}_{plan_epoch}",
                             on_change=keep_open,
                         )
                         description = st.text_area(
@@ -1497,7 +2534,7 @@ def _render_creative_plan(plan_dict: Dict[str, Any]) -> None:
                                 )
                             ),
                             height=220,
-                            key=f"plan_item_desc_{image_type}_{index}",
+                            key=f"plan_item_desc_{image_type}_{index}_{plan_epoch}",
                             on_change=keep_open,
                             placeholder=(
                                 "【主体位置】\n…\n\n【产品展示角度】\n…\n\n"
@@ -1513,15 +2550,41 @@ def _render_creative_plan(plan_dict: Dict[str, Any]) -> None:
                             image_type,
                             index,
                             item,
+                            plan_epoch,
                         )
                     with col_copy:
                         st.markdown("**模板文案**")
+                        render_stage_impact_hint(slot_template_hint(image_type))
                         _render_slot_template_section(
                             image_type, plan_dict, inputs_map, overrides, form_epoch
                         )
                     preview_status = _slot_preview_status(image_type)
                     preview_label, preview_skip = _slot_preview_button_config(preview_status)
-                    if st.button(
+                    show_modify = (
+                        is_selected
+                        and preview_status in ("success", "failed")
+                        and _can_show_modify_image_button(image_type, 0)
+                    )
+                    if show_modify:
+                        col_regen, col_modify = st.columns(2)
+                        with col_regen:
+                            if st.button(
+                                preview_label,
+                                key=f"btn_slot_preview_{image_type}",
+                                disabled=not is_selected,
+                                type="secondary",
+                            ):
+                                st.session_state["_pending_slot_preview"] = image_type
+                                st.session_state["_pending_slot_preview_skip"] = preview_skip
+                        with col_modify:
+                            if st.button(
+                                "修改图片",
+                                key=f"btn_slot_modify_{image_type}",
+                                disabled=not is_selected,
+                                type="secondary",
+                            ):
+                                st.session_state["_pending_slot_modify"] = image_type
+                    elif st.button(
                         preview_label,
                         key=f"btn_slot_preview_{image_type}",
                         disabled=not is_selected,
@@ -1530,12 +2593,19 @@ def _render_creative_plan(plan_dict: Dict[str, Any]) -> None:
                         st.session_state["_pending_slot_preview"] = image_type
                         st.session_state["_pending_slot_preview_skip"] = preview_skip
                     if is_selected:
-                        hint = (
-                            "仅生成/重跑本槽位两种尺寸，不影响其他槽位。"
-                            if current_mode() == "aplus"
-                            else "仅生成/重跑本槽位第 1 张预览图，不影响其他槽位。"
-                        )
-                        st.caption(hint)
+                        if show_modify:
+                            st.caption(
+                                "重新生成 = 仅商品图、从零构图；修改图片 = 成图 + 商品图图生图迭代，"
+                                "并按当前编辑的创意描述、画像、场景与模板文案重新生成 Prompt。"
+                                "修改后可在下方「图片详情」英文 Prompt 中查看 CREATIVE PLAN UPDATE 段。"
+                            )
+                        else:
+                            hint = (
+                                "仅生成/重跑本槽位两种尺寸，不影响其他槽位。"
+                                if current_mode() == "aplus"
+                                else "仅生成/重跑本槽位第 1 张预览图，不影响其他槽位。"
+                            )
+                            st.caption(hint)
                     else:
                         st.caption("请先勾选左侧该图片类型后再生成。")
             if is_selected:
@@ -1584,10 +2654,12 @@ def _render_creative_plan(plan_dict: Dict[str, Any]) -> None:
                     fill_progress = st.progress(0.5, text="准备中…")
                     fill_status = st.empty()
                     _run_auto_template_fill(request, updated_plan, fill_progress, fill_status)
+                    maybe_update_current_planner_session()
         with reset_col:
             if st.button("重置人工修改", key="btn_reset_human_revision"):
                 st.session_state[sk("human_revision")] = {}
                 st.session_state[sk("product_image_prompt_zh_cache")] = {}
+                maybe_update_current_planner_session()
                 st.success("已清空画廊修改意见与 Prompt 覆盖。")
                 st.rerun()
 
@@ -1597,18 +2669,27 @@ def _render_creative_plan(plan_dict: Dict[str, Any]) -> None:
                 overrides[image_type] = resolved
 
         slot_contexts = _build_slot_form_contexts(updated_plan, overrides)
-        st.session_state[sk("template_overrides")] = overrides
-        st.session_state[sk("template_inputs_map")] = inputs_map
-        _sync_request_from_session()
+        updated_plan["image_plan"] = _sync_image_plan_from_widget_state(
+            updated_plan["image_plan"],
+            plan_epoch=plan_epoch,
+        )
+        _commit_creative_plan_state(updated_plan, overrides=overrides, inputs_map=inputs_map)
+
+        pending_slot = st.session_state.pop("_pending_slot_preview", None)
+        if pending_slot is not None:
+            pending_skip = st.session_state.pop("_pending_slot_preview_skip", True)
+            _launch_slot_preview(
+                pending_slot,
+                skip_success=pending_skip,
+                planning_dict=updated_plan,
+            )
+
+        pending_modify = st.session_state.pop("_pending_slot_modify", None)
+        if pending_modify is not None:
+            _launch_slot_modify(str(pending_modify), planning_dict=updated_plan)
+
         if _sync_bulk_text_from_inputs_if_changed(slot_contexts, inputs_map):
             st.rerun()
-
-    st.session_state[sk("product_image_plan")] = updated_plan
-
-    pending_slot = st.session_state.pop("_pending_slot_preview", None)
-    if pending_slot is not None:
-        pending_skip = st.session_state.pop("_pending_slot_preview_skip", True)
-        _launch_slot_preview(pending_slot, skip_success=pending_skip)
 
 
 def _resolved_template_id_for_slot(plan_dict: Dict[str, Any], image_type: str) -> str:
@@ -1675,6 +2756,10 @@ def _template_form_epoch() -> int:
     return int(mget("template_form_epoch") or 0)
 
 
+def _plan_form_epoch() -> int:
+    return int(mget("plan_form_epoch") or 0)
+
+
 def _prompt_zh_widget_key(image_type: str, variant_index: int, english_digest: str) -> str:
     digest_hash = hashlib.sha256(english_digest.encode("utf-8")).hexdigest()[:16]
     return f"prompt_zh_{image_type}_{variant_index}_{digest_hash}"
@@ -1708,24 +2793,61 @@ def _template_copy_marketplace_language_code() -> str:
     return get_marketplace(site_id).language_code
 
 
+def _template_copy_zh_translate_cache() -> Dict[str, str]:
+    key = sk("template_copy_zh_translate_cache")
+    cache = st.session_state.get(key)
+    if isinstance(cache, dict):
+        return cache
+    st.session_state[key] = {}
+    return st.session_state[key]
+
+
+def _ensure_slot_zh_hints(
+    image_type: str,
+    slot_inputs: Dict[str, Any],
+    template,
+) -> None:
+    hints_map = dict(mget("template_copy_zh_hints_map") or {})
+    language_code = _template_copy_marketplace_language_code()
+    field_translate_fn = None
+    if language_code != "zh":
+        from src.listing.image_generation.template_copy_translator import TemplateCopyTranslator
+
+        translator = TemplateCopyTranslator(settings=_load_fresh_settings())
+
+        def field_translate_fn(source: str, field_label: str) -> str:
+            return translator.translate(source, field_label)
+
+    cache = _template_copy_zh_translate_cache()
+    updated = ensure_zh_hints_for_slot(
+        image_type,
+        slot_inputs,
+        hints_map,
+        list(template.fields),
+        language_code,
+        translate_fn=field_translate_fn,
+        cache=cache,
+    )
+    if updated != hints_map:
+        st.session_state[sk("template_copy_zh_hints_map")] = updated
+
+
 def _render_template_field_zh_hint(
     image_type: str,
     field,
     current_value: Any,
     language_code: str,
 ) -> None:
-    baseline_map = mget("template_copy_baseline_map") or {}
     hints_map = mget("template_copy_zh_hints_map") or {}
-    baseline = (baseline_map.get(image_type) or {}).get(field.key)
     zh_hint = str((hints_map.get(image_type) or {}).get(field.key) or "").strip()
-    if should_show_template_copy_zh_hint(
+    caption = resolve_template_copy_zh_caption(
         field_type=field.type,
         language_code=language_code,
-        baseline=baseline,
         current=current_value,
         zh_hint=zh_hint,
-    ):
-        st.caption(zh_hint)
+    )
+    if caption:
+        st.caption(caption)
 
 
 def _render_slot_field_inputs(
@@ -1861,6 +2983,7 @@ def _render_slot_template_section(
             _save_human_revision_to_session(revision)
 
     slot_inputs = dict(inputs_map.get(image_type) or {})
+    _ensure_slot_zh_hints(image_type, slot_inputs, template)
     inputs_map[image_type] = _render_slot_field_inputs(
         image_type, template, slot_inputs, form_epoch
     )
@@ -1869,7 +2992,7 @@ def _render_slot_template_section(
         revision = _human_revision_from_session()
         slot_note = revision.slot_revision_notes.get(image_type, "")
         slot_note = st.text_area(
-            "修改意见（覆盖 AI 整合 Prompt）",
+            "修改意见（需要把旧的删除，重新填写）",
             value=slot_note,
             placeholder="例：背景改为纯白、人物换成年女性、标题字体加大…",
             height=80,
@@ -1910,12 +3033,16 @@ def _row_status_summary(image_type: str) -> str:
 def _render_generation_status() -> None:
     st.subheader("生成状态")
     plan_dict = mget("product_image_plan") or {}
-    selected = _get_selected_image_types(plan_dict)
+    selected = set(_get_selected_image_types(plan_dict))
+    visible_types = _gallery_visible_image_types(plan_dict)
     with st.container(border=True):
-        for image_type in selected:
+        for image_type in visible_types:
             label = _STATUS_SHORT_LABELS.get(image_type, image_type)
             summary = _row_status_summary(image_type)
-            st.markdown(f"**{label}** &nbsp;&nbsp; {summary}", unsafe_allow_html=True)
+            suffix = ""
+            if image_type not in selected:
+                suffix = " · 未勾选 · 已有成图"
+            st.markdown(f"**{label}** &nbsp;&nbsp; {summary}{suffix}", unsafe_allow_html=True)
 
 
 def _render_image_cell(
@@ -1948,10 +3075,14 @@ def _render_gallery() -> None:
     with gallery_col:
         st.subheader("生成结果")
         plan_dict = mget("product_image_plan") or {}
-        selected = _get_selected_image_types(plan_dict)
-        for image_type in selected:
+        selected = set(_get_selected_image_types(plan_dict))
+        visible_types = _gallery_visible_image_types(plan_dict)
+        for image_type in visible_types:
             label = _STATUS_SHORT_LABELS.get(image_type, image_type)
-            st.markdown(f"**{label}**")
+            if image_type not in selected:
+                st.markdown(f"**{label}** · 未勾选 · 已有成图")
+            else:
+                st.markdown(f"**{label}**")
             per_type = _current_images_per_type()
             cols = st.columns(per_type)
             for variant_index, col in enumerate(cols):
@@ -1990,16 +3121,25 @@ def _render_gallery() -> None:
                 st.code(rendered_framework, language=None)
 
         revision = _human_revision_from_session()
-        variant_notes = revision.variant_revision_notes.get(image_type, {}).get(variant_index, "")
+        stored_variant_notes = revision.variant_revision_notes.get(image_type, {}).get(variant_index, "")
         prompt_override = revision.prompt_overrides.get(image_type, {}).get(variant_index)
-        display_prompt = prompt_override or item.get("prompt") or ""
+        sent_prompt = str(item.get("prompt") or "").strip()
+        employee_prompt = str(prompt_override or "").strip()
+        display_prompt = sent_prompt or employee_prompt
         prompt_digest = _prompt_digest(display_prompt)
         zh_override = revision.prompt_zh_overrides.get(image_type, {}).get(variant_index, "")
 
         zh_header_col, zh_refresh_col = st.columns([4, 1])
         with zh_header_col:
             st.markdown("**Prompt 中文编辑**")
-            st.caption("编辑中文后点击「应用修改并重新生成」，系统将自动转为英文 Prompt 再生图。")
+            render_page_section_hint("gallery_prompt_zh")
+            if _is_wan_image_provider():
+                st.caption(
+                    "编辑中文或填写修改意见后点击「应用修改并重新生成」：Wan 下以成图 + 商品图迭代，"
+                    "人工修改写入 HUMAN REVISION 并优先于构图保留。"
+                )
+            else:
+                st.caption("编辑中文后点击「应用修改并重新生成」，系统将自动转为英文 Prompt 再生图。")
         with zh_refresh_col:
             refresh_zh_clicked = st.button(
                 "刷新翻译",
@@ -2035,19 +3175,22 @@ def _render_gallery() -> None:
             placeholder="在此编辑中文 Prompt…",
         )
 
-        with st.expander("英文 Prompt（系统自动生成，只读）", expanded=False):
+        with st.expander("实际发送 Prompt（上次生成）", expanded=False):
             st.text_area(
                 "prompt_en_readonly",
-                value=display_prompt,
+                value=sent_prompt or "暂无 Prompt",
                 height=180,
                 disabled=True,
                 label_visibility="collapsed",
                 key=f"prompt_en_readonly_{image_type}_{variant_index}_{prompt_digest[:16]}",
             )
+            if employee_prompt:
+                st.caption("员工 Prompt 覆盖已启用；上方为上次生成时实际发送的完整 Prompt。")
 
+        render_page_section_hint("gallery_variant_notes")
         variant_notes = st.text_area(
             "修改意见（本张图片）",
-            value=variant_notes,
+            value=stored_variant_notes,
             placeholder="例：光线再暖一些、产品角度改为 45 度…（小改用；大段修改请直接编辑上方中文 Prompt）",
             height=80,
             key=f"variant_rev_{image_type}_{variant_index}",
@@ -2103,22 +3246,30 @@ def _render_gallery() -> None:
             )
 
         if apply_clicked:
-            if variant_notes.strip():
-                revision.variant_revision_notes.setdefault(image_type, {})[variant_index] = variant_notes.strip()
-            elif image_type in revision.variant_revision_notes and variant_index in revision.variant_revision_notes[image_type]:
-                del revision.variant_revision_notes[image_type][variant_index]
-
             edited_zh_clean = (edited_prompt_zh or "").strip()
             baseline_zh = (
                 zh_override.strip()
                 or _get_cached_prompt_zh(image_type, variant_index, display_prompt)
                 or ""
             ).strip()
-            zh_changed = (
-                bool(edited_zh_clean)
-                and edited_zh_clean not in {"暂无 Prompt", "翻译失败，请稍后重试或点击刷新翻译。"}
-                and edited_zh_clean != baseline_zh
-            )
+            zh_changed = _gallery_zh_changed(edited_zh_clean, baseline_zh)
+
+            if not _gallery_regen_has_substantive_changes(
+                revision,
+                image_type,
+                variant_index,
+                edited_zh_clean=edited_zh_clean,
+                baseline_zh=baseline_zh,
+                variant_notes=variant_notes,
+                previous_variant_notes=stored_variant_notes,
+            ):
+                st.warning("未检测到 Prompt 或修改意见变更，请先编辑后再应用。")
+                return
+
+            if variant_notes.strip():
+                revision.variant_revision_notes.setdefault(image_type, {})[variant_index] = variant_notes.strip()
+            elif image_type in revision.variant_revision_notes and variant_index in revision.variant_revision_notes[image_type]:
+                del revision.variant_revision_notes[image_type][variant_index]
 
             if zh_changed:
                 from src.listing.image_generation.prompt_agent import PromptAgent
@@ -2131,21 +3282,33 @@ def _render_gallery() -> None:
                     )
                 revision.prompt_overrides.setdefault(image_type, {})[variant_index] = english_revised
                 revision.prompt_zh_overrides.setdefault(image_type, {})[variant_index] = edited_zh_clean
-            elif image_type in revision.prompt_overrides and variant_index in revision.prompt_overrides[image_type]:
-                del revision.prompt_overrides[image_type][variant_index]
-            if not zh_changed and image_type in revision.prompt_zh_overrides and variant_index in revision.prompt_zh_overrides[image_type]:
+                _clear_prompt_zh_slot_state(image_type, variant_index)
+            elif not zh_changed and image_type in revision.prompt_zh_overrides and variant_index in revision.prompt_zh_overrides[image_type]:
                 del revision.prompt_zh_overrides[image_type][variant_index]
 
-            if zh_changed:
-                _clear_prompt_zh_slot_state(image_type, variant_index)
+            file_path_obj = Path(item["file_path"])
+            if _is_wan_image_provider() and file_path_obj.exists():
+                _apply_iteration_base_for_wan(
+                    revision,
+                    image_type,
+                    variant_index,
+                    str(file_path_obj),
+                )
+            else:
+                revision.variant_iteration_base.pop(image_type, None)
 
             _save_human_revision_to_session(revision)
             request_dict = mget("product_image_request")
-            plan_dict = mget("product_image_plan")
+            plan_dict = _current_plan_dict()
             if not request_dict or not plan_dict:
                 st.error("缺少规划或请求上下文，请重新生成创意方案。")
                 return
             request = _sync_request_from_session() or _request_from_dict(request_dict)
+            regen_hint = "已使用修改后 Prompt 重新生成"
+            if revision.prompt_overrides.get(image_type, {}).get(variant_index):
+                regen_hint += "（含员工 Prompt 覆盖）"
+            elif revision.variant_revision_notes.get(image_type, {}).get(variant_index):
+                regen_hint += "（含 HUMAN REVISION）"
             progress_bar = st.progress(0, text="正在重新生成…")
             status_text = st.empty()
             _run_image_generation(
@@ -2155,9 +3318,10 @@ def _render_gallery() -> None:
                 status_text=status_text,
                 image_types=[image_type],
                 variant_indices=[variant_index],
-                output_dir=st.session_state.get("product_image_output_dir") or None,
+                output_dir=mget("product_image_output_dir") or None,
                 skip_success=False,
             )
+            status_text.success(regen_hint + "。请展开「实际发送 Prompt」核对。")
             st.rerun()
 
 
@@ -2166,8 +3330,21 @@ def render() -> None:
     _init_session_state()
 
     active_mode = render_mode_picker()
+    _apply_pending_workspace_clear(active_mode)
     page_title = "📄 A+ 图生成" if active_mode == "aplus" else "🖼️ 商品图生成"
-    st.header(page_title)
+    header_col, history_col = st.columns([5, 1])
+    with header_col:
+        st.header(page_title)
+    with history_col:
+        st.markdown("<div style='height: 1.75rem'></div>", unsafe_allow_html=True)
+        if st.button("策划历史", key="btn_planner_history", width="stretch"):
+            st.session_state["planner_history_open"] = not st.session_state.get(
+                "planner_history_open", False
+            )
+            st.rerun()
+    _render_planner_history_panel(active_mode)
+    _show_planner_restore_hint()
+    _show_copy_change_invalidation_hint()
     plan_for_hint = mget("product_image_plan")
     selected_count = len(_get_selected_image_types(plan_for_hint))
     per_type = _current_images_per_type()
@@ -2190,44 +3367,106 @@ def render() -> None:
     st.divider()
     st.subheader("品牌风格")
     with st.container(border=True):
+        render_page_section_hint("brand_style")
         st.markdown("**品牌氛围**")
-        selected_shop_style_id = _render_shop_style_picker()
+        selected_shop_style_id = render_brand_style_picker()
         _show_shop_style_change_hint(selected_shop_style_id)
+        if mget("product_image_plan"):
+            maybe_update_current_planner_session(active_mode)
 
     st.divider()
 
     # ── 应用站点 ───────────────────────────────────────────────────
     st.subheader("应用站点")
     with st.container(border=True):
+        render_page_section_hint("marketplace")
         selected_marketplace_site_id = _render_marketplace_picker()
+        _process_pending_marketplace_refill()
         _show_marketplace_change_hint(selected_marketplace_site_id)
+        if mget("product_image_plan"):
+            maybe_update_current_planner_session(active_mode)
 
     st.divider()
 
     # ── 商品信息 ───────────────────────────────────────────────────
     st.subheader("商品信息")
-    product_upload_nonce = st.session_state["product_upload_nonce"]
+    product_upload_nonce = st.session_state.setdefault("product_upload_nonce", uuid.uuid4().hex)
+    composition_upload_nonce = st.session_state.setdefault(
+        "product_composition_upload_nonce",
+        uuid.uuid4().hex,
+    )
     with st.container(border=True):
         product_info = _render_product_info()
+        forbidden_elements = _render_forbidden_elements()
+        render_page_section_hint("detail_reference")
         product_upload_col, product_clear_col = st.columns([6, 1])
         with product_upload_col:
-            uploaded_images = st.file_uploader(
-                f"商品参考图（必填，1–{MAX_REFERENCE_IMAGES} 张，多角度更清晰）",
+            uploaded_detail_images = st.file_uploader(
+                f"外观细节参考图（必填，1–{MAX_REFERENCE_IMAGES} 张，近景/白底/多角度）",
                 type=["jpg", "jpeg", "png", "webp"],
                 accept_multiple_files=True,
-                key=f"pimg_product_images_{product_upload_nonce}",
+                key=f"pimg_product_detail_images_{product_upload_nonce}",
             )
+        if uploaded_detail_images:
+            if _ingest_product_reference_upload(
+                "detail",
+                list(uploaded_detail_images),
+                nonce_session_key="product_upload_nonce",
+            ):
+                st.rerun()
         with product_clear_col:
             st.markdown("<div style='height: 1.75rem'></div>", unsafe_allow_html=True)
             if st.button("清空全部", key="btn_clear_product_refs"):
                 _clear_product_reference_images()
                 st.rerun()
-        if uploaded_images:
-            st.caption(f"已选择 {len(uploaded_images)} 张参考图（最多 {MAX_REFERENCE_IMAGES} 张）")
-        elif saved_product_paths := _saved_product_reference_paths():
+        workspace_col, _ = st.columns([1, 5])
+        with workspace_col:
+            if st.button("清空工作区", key="btn_clear_planner_workspace"):
+                st.session_state["_pending_clear_workspace"] = True
+                st.rerun()
+        saved_detail_paths = _saved_product_detail_paths()
+        if saved_detail_paths:
             st.caption(
-                f"已保存 {len(saved_product_paths)} 张参考图（重新上传或点「清空全部」）"
+                f"已保存 {len(saved_detail_paths)} 张外观细节图；"
+                f"可单张删除，或通过上方继续添加（最多 {MAX_REFERENCE_IMAGES} 张）"
             )
+        else:
+            st.caption("请至少上传 1 张外观细节参考图。")
+        _render_deletable_reference_grid(
+            saved_detail_paths,
+            kind="detail",
+            key_prefix=f"product_detail_{product_upload_nonce}",
+            label_prefix="细节",
+        )
+
+        render_page_section_hint("composition_reference")
+        uploaded_composition_images = st.file_uploader(
+            f"构图比例参考图（选填，0–{MAX_REFERENCE_IMAGES} 张，中远景/含环境或人物；场景类推荐）",
+            type=["jpg", "jpeg", "png", "webp"],
+            accept_multiple_files=True,
+            key=f"pimg_product_composition_images_{composition_upload_nonce}",
+        )
+        if uploaded_composition_images:
+            if _ingest_product_reference_upload(
+                "composition",
+                list(uploaded_composition_images),
+                nonce_session_key="product_composition_upload_nonce",
+            ):
+                st.rerun()
+        saved_composition_paths = _saved_product_composition_paths()
+        if saved_composition_paths:
+            st.caption(
+                f"已保存 {len(saved_composition_paths)} 张构图比例图；"
+                f"可单张删除，或通过上方继续添加（最多 {MAX_REFERENCE_IMAGES} 张）"
+            )
+        else:
+            st.caption("未上传构图比例图时，场景类图片可能因近景参考图而偏大。")
+        _render_deletable_reference_grid(
+            saved_composition_paths,
+            kind="composition",
+            key_prefix=f"product_composition_{composition_upload_nonce}",
+            label_prefix="构图",
+        )
 
     st.divider()
 
@@ -2242,14 +3481,22 @@ def render() -> None:
         _show_layout_change_hint(_layout_reference_digest_by_type(layout_mapping))
 
     if st.button("🚀 生成创意方案", key="btn_generate_plan"):
+        detail_paths = _saved_product_detail_paths()
+        composition_paths = _saved_product_composition_paths()
         if not product_info.strip():
             st.error("请填写商品信息。")
-        elif not uploaded_images:
-            st.error(f"请至少上传 1 张商品参考图（最多 {MAX_REFERENCE_IMAGES} 张），生图必须与参考图产品完全一致。")
-        elif len(uploaded_images) > MAX_REFERENCE_IMAGES:
-            st.error(f"参考图最多 {MAX_REFERENCE_IMAGES} 张，当前 {len(uploaded_images)} 张。")
+        elif not detail_paths:
+            st.error(
+                f"请至少上传 1 张外观细节参考图（最多 {MAX_REFERENCE_IMAGES} 张），"
+                "用于锁定产品外观。"
+            )
+        elif len(detail_paths) > MAX_REFERENCE_IMAGES:
+            st.error(f"外观细节图最多 {MAX_REFERENCE_IMAGES} 张，当前 {len(detail_paths)} 张。")
+        elif len(composition_paths) > MAX_REFERENCE_IMAGES:
+            st.error(
+                f"构图比例图最多 {MAX_REFERENCE_IMAGES} 张，当前 {len(composition_paths)} 张。"
+            )
         else:
-            image_paths = _save_uploaded_product_images(list(uploaded_images))
             st.session_state[sk("template_overrides")] = {}
             st.session_state[sk("template_inputs_map")] = {}
             st.session_state[sk("template_copy_baseline_map")] = {}
@@ -2260,7 +3507,9 @@ def render() -> None:
 
             request = _build_request(
                 product_info=product_info,
-                product_image_paths=image_paths,
+                product_detail_paths=detail_paths,
+                product_composition_paths=composition_paths,
+                forbidden_elements=forbidden_elements,
             )
             st.session_state[sk("product_image_request")] = _request_to_dict(request)
             st.session_state[sk("product_image_generated")] = {}
@@ -2278,17 +3527,39 @@ def render() -> None:
                     _selected_layout_assets_by_type(),
                 ).strip()
                 old_digest = str(mget("plan_generated_layout_digest") or "").strip()
-                if old_digest and new_digest != old_digest:
+                if old_digest and old_digest != new_digest:
                     revision = _human_revision_from_session()
                     revision.slot_layout_rules_text = {}
                     _save_human_revision_to_session(revision)
-                plan_dict = _merge_plan_preserving_edits(old_plan, plan_dict)
+                layout_changed = old_digest != new_digest
+                plan_dict = _merge_plan_preserving_edits(
+                    old_plan,
+                    plan_dict,
+                    layout_changed=layout_changed,
+                )
+                refresh_layout_descriptions = old_plan is None or layout_changed or any(
+                    _slot_layout_changed(
+                        old_plan,
+                        plan_dict,
+                        str(item.get("image_type") or ""),
+                    )
+                    for item in (plan_dict.get("image_plan") or [])
+                    if isinstance(item, dict)
+                )
+                plan_dict = _apply_layout_reference_to_plan_descriptions(
+                    plan_dict,
+                    refresh=refresh_layout_descriptions,
+                )
                 if active_mode == "aplus":
                     plan_dict = seed_aplus_size_profiles_in_plan(plan_dict)
+                st.session_state[sk("plan_form_epoch")] = _plan_form_epoch() + 1
                 st.session_state[sk("product_image_plan")] = plan_dict
                 if request.selected_style_ids:
                     st.session_state[sk("plan_generated_style_id")] = request.selected_style_ids[0]
+                st.session_state[sk("plan_generated_marketplace_site_id")] = request.marketplace_site_id
                 st.session_state[sk("plan_generated_layout_digest")] = new_digest
+                create_planner_session_from_state(active_mode)
+                st.rerun()
 
     st.divider()
 
@@ -2302,7 +3573,7 @@ def render() -> None:
         selected_count = len(_get_selected_image_types(plan_dict))
         per_type = _current_images_per_type()
         preview_count = selected_count * per_type if active_mode == "aplus" else selected_count
-        full_count = selected_count * per_type
+        render_page_section_hint("preview_batch")
         col_preview, col_regen, col_full = st.columns(3)
         with col_preview:
             if st.button(f"🔍 预览生成（{preview_count} 张）", key="btn_generate_preview"):
@@ -2319,21 +3590,34 @@ def render() -> None:
                     progress_label="正在按新配置重新预览…",
                 )
         with col_full:
-            if st.button(f"🎨 生成全部（{full_count} 张）", key="btn_generate_images"):
+            batch_options = _batch_set_options(selected_count)
+            batch_labels = [label for label, _ in batch_options]
+            batch_set_label = st.selectbox(
+                "批量生成套数",
+                options=batch_labels,
+                index=len(batch_labels) - 1,
+                key=sk("batch_generation_set_label"),
+                help="1 套 = 每个勾选类型各 1 张变体（主图 #1 / A+ 第一种尺寸）",
+            )
+            if st.button("🎨 开始生成", key="btn_generate_images"):
                 _launch_image_generation(
-                    variant_indices=None,
+                    variant_indices=_variant_indices_for_batch_set_label(
+                        selected_count,
+                        batch_set_label,
+                    ),
                     skip_success=True,
-                    progress_label="开始生成全部图片…",
+                    progress_label=f"开始生成 {batch_set_label}…",
                 )
+            st.caption("1 套 = 每个勾选类型各 1 张变体。")
         if active_mode == "aplus":
             st.caption(
                 f"改完创意方案或模板文案后，请点「重新预览」按新配置重跑 {preview_count} 张；"
-                "也可在各槽位内单独生成/重新生成两种尺寸。"
+                "批量生成请先选套数再点「开始生成」；也可在各槽位内单独生成/重新生成两种尺寸。"
             )
         else:
             st.caption(
                 f"改完创意方案或模板文案后，请点「重新预览」按新配置重跑 {preview_count} 张；"
-                "也可在各槽位内单独生成/重新生成首图。"
+                "批量生成请先选套数再点「开始生成」；也可在各槽位内单独生成/重新生成首图。"
             )
     else:
         st.subheader("AI 创意方案")
@@ -2357,8 +3641,8 @@ def render() -> None:
         selected_count = len(_get_selected_image_types(mget("product_image_plan")))
         per_type = _current_images_per_type()
         preview_count = selected_count * per_type if active_mode == "aplus" else selected_count
-        full_count = selected_count * per_type
+        max_batch_count = selected_count * per_type
         st.info(
             f"创意方案就绪后，可先点击 **预览生成（{preview_count} 张）**，"
-            f"满意后再 **生成全部（{full_count} 张）**。"
+            f"满意后在批量区域选择套数并 **开始生成**（最多 {max_batch_count} 张）。"
         )

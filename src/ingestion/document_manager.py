@@ -30,6 +30,7 @@ class DocumentInfo:
     source_path: str
     source_hash: str
     collection: Optional[str] = None
+    logical_name: Optional[str] = None
     chunk_count: int = 0
     image_count: int = 0
     processed_at: Optional[str] = None
@@ -163,6 +164,7 @@ class DocumentManager:
                     source_path=source_path,
                     source_hash=source_hash,
                     collection=coll,
+                    logical_name=rec.get("logical_name"),
                     chunk_count=chunk_counts.get(source_hash, 0),
                     image_count=image_counts.get(source_hash, 0),
                     processed_at=rec.get("processed_at"),
@@ -210,12 +212,80 @@ class DocumentManager:
             source_path=record["file_path"],
             source_hash=source_hash,
             collection=record.get("collection"),
+            logical_name=record.get("logical_name"),
             chunk_count=len(chunk_ids),
             image_count=len(image_ids),
             processed_at=record.get("processed_at"),
             chunk_ids=chunk_ids,
             image_ids=image_ids,
         )
+
+    # ------------------------------------------------------------------
+    # find_by_logical_name
+    # ------------------------------------------------------------------
+
+    def find_by_logical_name(
+        self,
+        logical_name: str,
+        collection: str = "default",
+    ) -> Optional[DocumentInfo]:
+        """Find the most recently updated document with a logical name."""
+        logical_name = (logical_name or "").strip()
+        if not logical_name:
+            return None
+
+        matches = [
+            doc
+            for doc in self.list_documents(collection)
+            if (doc.logical_name or "").strip() == logical_name
+        ]
+        if not matches:
+            return None
+
+        def _sort_key(doc: DocumentInfo) -> str:
+            return doc.processed_at or ""
+
+        return sorted(matches, key=_sort_key)[-1]
+
+    # ------------------------------------------------------------------
+    # purge_document_data
+    # ------------------------------------------------------------------
+
+    def purge_document_data(
+        self,
+        source_hash: str,
+        collection: str = "default",
+    ) -> DeleteResult:
+        """Remove vectors, BM25 postings, and images for a document hash."""
+        result = DeleteResult(success=True)
+        chunk_ids = self._get_chunk_ids(source_hash)
+
+        try:
+            count = self.chroma.delete_by_metadata({"doc_hash": source_hash})
+            result.chunks_deleted = count
+        except Exception as e:
+            result.errors.append(f"ChromaDB delete failed: {e}")
+
+        try:
+            removed = self.bm25.remove_chunks(chunk_ids, collection)
+            result.bm25_removed = removed > 0 or not chunk_ids
+        except Exception as e:
+            result.errors.append(f"BM25 remove failed: {e}")
+
+        try:
+            images = self.images.list_images(doc_hash=source_hash)
+            deleted_imgs = 0
+            for img in images:
+                if self.images.delete_image(img["image_id"]):
+                    deleted_imgs += 1
+            result.images_deleted = deleted_imgs
+        except Exception as e:
+            result.errors.append(f"ImageStorage delete failed: {e}")
+
+        if result.errors:
+            result.success = False
+
+        return result
 
     # ------------------------------------------------------------------
     # delete_document
@@ -261,35 +331,12 @@ class DocumentManager:
                     result.errors.append(f"Cannot identify document: {e}")
                     return result
 
-        # 1. ChromaDB – delete chunks matching source_hash
-        try:
-            count = self.chroma.delete_by_metadata(
-                {"doc_hash": source_hash}
-            )
-            result.chunks_deleted = count
-        except Exception as e:
-            result.errors.append(f"ChromaDB delete failed: {e}")
+        purge_result = self.purge_document_data(source_hash, collection)
+        result.chunks_deleted = purge_result.chunks_deleted
+        result.bm25_removed = purge_result.bm25_removed
+        result.images_deleted = purge_result.images_deleted
+        result.errors.extend(purge_result.errors)
 
-        # 2. BM25 – remove postings for this document
-        try:
-            result.bm25_removed = self.bm25.remove_document(
-                source_hash, collection
-            )
-        except Exception as e:
-            result.errors.append(f"BM25 remove failed: {e}")
-
-        # 3. ImageStorage – delete images by doc_hash
-        try:
-            images = self.images.list_images(doc_hash=source_hash)
-            deleted_imgs = 0
-            for img in images:
-                if self.images.delete_image(img["image_id"]):
-                    deleted_imgs += 1
-            result.images_deleted = deleted_imgs
-        except Exception as e:
-            result.errors.append(f"ImageStorage delete failed: {e}")
-
-        # 4. FileIntegrity – remove the ingestion record
         try:
             result.integrity_removed = self.integrity.remove_record(
                 source_hash

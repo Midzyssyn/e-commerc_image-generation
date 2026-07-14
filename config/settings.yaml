@@ -41,7 +41,7 @@ vision_llm:
   deployment_name: ""
   api_version: ""
   api_key: "sk-xxxx"  # Set OPENAI_API_KEY in .env (DashScope compatible-mode key)
-  base_url: "https://dashscope.aliyuncs.com/compatible-mode/v1"
+  base_url: "https://ws-6lj8uckbt228j2z2.cn-beijing.maas.aliyuncs.com/compatible-mode/v1"
   max_image_size: 2048  # Max dimension (width/height) for image compression
   vlm_max_concurrency: 3  # 创意方案参考图 VLM 并行上限，1=串行
 
@@ -95,12 +95,15 @@ observability:
 # Image Generation Configuration (Product Image Workflow)
 # =============================================================================
 image_generation:
-  provider: "gpt_image"  # Options: gpt_image (MVP), flux, comfyui (phase 2)
-  model: "doubao-seedream-4-0-250828"
-  api_key: "sk-xxxx"  # Set OPENAI_API_KEY in .env
-  base_url: "https://www.moyu.info/v1"
-  size: "1920x1920"
+  provider: "wan_image"  # Options: gpt_image, wan_image, flux, comfyui (phase 2)
+  model: "wan2.7-image"
+  api_key: "sk-xxxx"  # DashScope API Key（可与 vision_llm 共用）
+  base_url: "https://ws-6lj8uckbt228j2z2.cn-beijing.maas.aliyuncs.com/api/v1"
+  size: "2K"
   output_collection: "product_generation"
+  watermark: false
+  thinking_mode: true   # 仅无参考图文生图路径生效；workflow 带参考图时不传
+  n: 1
   max_concurrency: 2  # 并行生图 slot 数，设为 1 则串行
 
 # =============================================================================

@@ -51,6 +51,11 @@ def _page_copy_analysis_manager() -> None:
     render()
 
 
+def _page_listing_optimizer_manager() -> None:
+    from src.observability.dashboard.pages.listing_optimizer_manager import render
+    render()
+
+
 def _page_product_image_manager() -> None:
     from src.observability.dashboard.pages.product_image_manager import render
     render()
@@ -63,6 +68,7 @@ pages = [
     st.Page(_page_data_browser, title="Data Browser", icon="🔍"),
     st.Page(_page_ingestion_manager, title="Ingestion Manager", icon="📥"),
     st.Page(_page_copy_analysis_manager, title="Copy Analysis Manager", icon="📋"),
+    st.Page(_page_listing_optimizer_manager, title="Listing 优化", icon="🛒"),
     st.Page(_page_product_image_manager, title="商品图生成", icon="🖼️"),
     st.Page(_page_ingestion_traces, title="Ingestion Traces", icon="🔬"),
     st.Page(_page_query_traces, title="Query Traces", icon="🔎"),
@@ -76,6 +82,10 @@ def main() -> None:
         page_icon="📊",
         layout="wide",
     )
+
+    from src.observability.dashboard.auth import require_login
+
+    require_login()
 
     nav = st.navigation(pages)
     nav.run()

@@ -14,6 +14,9 @@ from src.listing.image_generation.mode_registry import (
 )
 from src.listing.image_generation.style_loader import default_shop_style_id
 from src.listing.image_generation.marketplace_registry import default_marketplace_site_id
+from src.observability.dashboard.pages.image_gen.stage_impact_hints import (
+    render_page_section_hint,
+)
 
 MODE_MAIN = "main_image"
 MODE_APLUS = "aplus"
@@ -37,6 +40,7 @@ MODE_SCOPED_BASES = (
     "template_copy_zh_hints_map",
     "template_bulk_form_text",
     "template_form_epoch",
+    "plan_form_epoch",
     "template_inputs_sync_digest",
     "human_revision",
     "product_image_prompt_zh_cache",
@@ -95,6 +99,7 @@ def mode_defaults(mode: str | None = None) -> Dict[str, Any]:
         sk("template_copy_zh_hints_map", mode): {},
         sk("template_bulk_form_text", mode): "",
         sk("template_form_epoch", mode): 0,
+        sk("plan_form_epoch", mode): 0,
         sk("template_inputs_sync_digest", mode): "",
         sk("human_revision", mode): {},
         sk("product_image_prompt_zh_cache", mode): {},
@@ -141,7 +146,7 @@ def render_mode_picker() -> str:
             "🖼️ 主图生成",
             key="btn_mode_main_image",
             type="primary" if mode == MODE_MAIN else "secondary",
-            use_container_width=True,
+            width="stretch",
         ):
             if mode != MODE_MAIN:
                 st.session_state["pimg_generation_mode"] = MODE_MAIN
@@ -151,11 +156,15 @@ def render_mode_picker() -> str:
             "📄 A+ 图生成",
             key="btn_mode_aplus",
             type="primary" if mode == MODE_APLUS else "secondary",
-            use_container_width=True,
+            width="stretch",
         ):
             if mode != MODE_APLUS:
                 st.session_state["pimg_generation_mode"] = MODE_APLUS
                 st.rerun()
+    if mode == MODE_APLUS:
+        render_page_section_hint("mode_aplus")
+    else:
+        render_page_section_hint("mode_main")
     return current_mode()
 
 
@@ -169,6 +178,11 @@ def init_shared_session() -> None:
         "layout_asset_gallery_nonce": st.session_state.get("layout_asset_gallery_nonce"),
         "layout_dsl_preview": "",
         "product_upload_nonce": st.session_state.get("product_upload_nonce"),
+        "planner_session_ids_by_mode": {MODE_MAIN: None, MODE_APLUS: None},
+        "planner_history_open": False,
+        "custom_style_references": [],
+        "style_edit_state": {},
+        "style_reference_image_path": "",
     }
     import uuid
 

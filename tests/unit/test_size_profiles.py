@@ -26,6 +26,7 @@ def test_load_default_aplus_size_profiles():
     assert profiles[0].height == 600
     assert profiles[1].profile_id == "size_b"
     assert profiles[1].width == 1464
+    assert profiles[1].height == 600
 
 
 def test_parse_size_profiles_from_dicts():
@@ -86,8 +87,9 @@ def test_normalize_item_size_profiles_from_legacy_width_height():
     profiles = normalize_item_size_profiles(item, "aplus_selling_points")
     assert len(profiles) == 2
     assert profiles[0].width == 900
-    assert profiles[0].height == 600
-    assert profiles[1].profile_id == "size_b"
+    assert profiles[0].height == 500
+    assert profiles[1].width == 1464
+    assert profiles[1].height == 600
 
 
 def test_normalize_item_size_profiles_returns_empty_for_main_image():
@@ -121,13 +123,23 @@ def test_seed_aplus_size_profiles_in_plan():
     assert item["width"] == 970
 
 
-def test_normalize_corrects_square_misconfig():
+def test_normalize_corrects_only_970_square_misconfig():
     raw = [
         {"profile_id": "size_a", "label": "A", "width": 970, "height": 970},
-        {"profile_id": "size_b", "label": "B", "width": 1464, "height": 970},
+        {"profile_id": "size_b", "label": "B", "width": 1464, "height": 1464},
     ]
     profiles = parse_size_profiles(raw)
     assert profiles[0].width == 970
     assert profiles[0].height == 600
     assert profiles[1].width == 1464
-    assert profiles[1].height == 600
+    assert profiles[1].height == 1464
+
+
+def test_normalize_preserves_independent_heights():
+    raw = [
+        {"profile_id": "size_a", "label": "A", "width": 970, "height": 600},
+        {"profile_id": "size_b", "label": "B", "width": 1464, "height": 1464},
+    ]
+    profiles = parse_size_profiles(raw)
+    assert profiles[0].height == 600
+    assert profiles[1].height == 1464

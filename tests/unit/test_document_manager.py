@@ -128,6 +128,73 @@ class TestBM25RemoveDocument:
         assert removed is False
 
 
+class TestBM25RemoveChunks:
+    """Tests for BM25Indexer.remove_chunks and prune_orphan_postings."""
+
+    def _build_index(self, tmp_path: Path, postings: dict, collection: str = "default"):
+        indexer = BM25Indexer(index_dir=str(tmp_path))
+        index_data = {}
+        all_chunk_ids = set()
+        for term, entries in postings.items():
+            for e in entries:
+                all_chunk_ids.add(e["chunk_id"])
+            index_data[term] = {
+                "idf": 0.0,
+                "df": len(entries),
+                "postings": entries,
+            }
+        num_docs = len(all_chunk_ids)
+        total_length = sum(
+            e["doc_length"] for entries in postings.values() for e in entries
+        )
+        avg_doc_length = total_length / num_docs if num_docs else 0.0
+        for td in index_data.values():
+            td["idf"] = indexer._calculate_idf(num_docs, td["df"])
+        data = {
+            "metadata": {
+                "num_docs": num_docs,
+                "avg_doc_length": avg_doc_length,
+                "total_terms": len(index_data),
+                "collection": collection,
+            },
+            "index": index_data,
+        }
+        idx_path = tmp_path / f"{collection}_bm25.json"
+        idx_path.write_text(json.dumps(data), encoding="utf-8")
+        return indexer
+
+    def test_remove_chunks_exact_ids(self, tmp_path):
+        indexer = self._build_index(tmp_path, {
+            "hello": [
+                {"chunk_id": "84a7d176_0017_82d951ed", "tf": 2, "doc_length": 10},
+                {"chunk_id": "aa11bb22_0001_cc33dd44", "tf": 1, "doc_length": 8},
+            ],
+        })
+        removed = indexer.remove_chunks(
+            ["84a7d176_0017_82d951ed"],
+            "default",
+        )
+        assert removed == 1
+        assert len(indexer._index["hello"]["postings"]) == 1
+        assert indexer._index["hello"]["postings"][0]["chunk_id"] == "aa11bb22_0001_cc33dd44"
+
+    def test_prune_orphan_postings(self, tmp_path):
+        indexer = self._build_index(tmp_path, {
+            "term": [
+                {"chunk_id": "orphan_id", "tf": 1, "doc_length": 5},
+                {"chunk_id": "live_id", "tf": 1, "doc_length": 5},
+            ],
+        })
+
+        class _FakeStore:
+            def get_by_ids(self, ids):
+                return [{"id": cid, "text": "x", "metadata": {}} if cid == "live_id" else {} for cid in ids]
+
+        removed = indexer.prune_orphan_postings(_FakeStore(), "default")
+        assert removed == 1
+        assert indexer._index["term"]["postings"][0]["chunk_id"] == "live_id"
+
+
 # =====================================================================
 # FileIntegrityChecker.remove_record / list_processed tests
 # =====================================================================
@@ -144,13 +211,14 @@ class TestFileIntegrityEnhancements:
         assert checker.list_processed() == []
 
     def test_list_processed_returns_success_only(self, checker):
-        checker.mark_success("hash1", "/a.pdf", collection="col1")
+        checker.mark_success("hash1", "/a.pdf", collection="col1", logical_name="a.pdf")
         checker.mark_failed("hash2", "/b.pdf", "some error")
         records = checker.list_processed()
         assert len(records) == 1
         assert records[0]["file_hash"] == "hash1"
         assert records[0]["file_path"] == "/a.pdf"
         assert records[0]["collection"] == "col1"
+        assert records[0]["logical_name"] == "a.pdf"
 
     def test_list_processed_filter_by_collection(self, checker):
         checker.mark_success("h1", "/a.pdf", collection="alpha")
@@ -194,17 +262,22 @@ def _make_manager(
 
     # Default Chroma collection.get
     chroma.collection = MagicMock()
-    chroma.collection.get.return_value = {"ids": chroma_get_ids or []}
+    ids = chroma_get_ids or []
+    chroma.collection.get.return_value = {
+        "ids": ids,
+        "metadatas": [{"doc_hash": "abc123"} for _ in ids],
+    }
 
     # Default image list
     images.list_images.return_value = image_list or []
     images.delete_image.return_value = True
+    images.list_images_by_doc_hashes = MagicMock(return_value=[])
 
     # Default delete_by_metadata
     chroma.delete_by_metadata.return_value = len(chroma_get_ids or [])
 
     # Default bm25 remove
-    bm25.remove_document.return_value = True
+    bm25.remove_chunks.return_value = 2
 
     # Default integrity remove
     integrity.remove_record.return_value = True
@@ -234,8 +307,11 @@ class TestDocumentManagerList:
                 },
             ],
             chroma_get_ids=["abc123_c0", "abc123_c1"],
-            image_list=[{"image_id": "abc123_p1_img0"}],
+            image_list=[{"image_id": "abc123_p1_img0", "doc_hash": "abc123"}],
         )
+        mgr.images.list_images_by_doc_hashes.return_value = [
+            {"image_id": "abc123_p1_img0", "doc_hash": "abc123"},
+        ]
         docs = mgr.list_documents()
         assert len(docs) == 1
         assert docs[0].source_path == "/docs/a.pdf"
@@ -305,7 +381,7 @@ class TestDocumentManagerDelete:
         assert result.success is False
         assert any("ChromaDB" in e for e in result.errors)
         # Other stores still attempted
-        mgr.bm25.remove_document.assert_called_once()
+        mgr.bm25.remove_chunks.assert_called_once()
         mgr.integrity.remove_record.assert_called_once()
 
     def test_delete_file_missing_falls_back_to_integrity(self):
@@ -358,9 +434,19 @@ class TestDocumentManagerStats:
             chroma_get_ids=["c0", "c1", "c2"],
             image_list=[{"image_id": "i0"}],
         )
+        mgr.chroma.collection.get.return_value = {
+            "ids": ["c0", "c1", "c2"],
+            "metadatas": [
+                {"doc_hash": "h1"},
+                {"doc_hash": "h1"},
+                {"doc_hash": "h2"},
+            ],
+        }
+        mgr.images.list_images_by_doc_hashes.return_value = [
+            {"image_id": "i0", "doc_hash": "h1"},
+            {"image_id": "i1", "doc_hash": "h2"},
+        ]
         stats = mgr.get_collection_stats("default")
         assert stats.document_count == 2
-        # Each doc gets 3 chunks (same mock) = 6 total
-        assert stats.chunk_count == 6
-        # Each doc gets 1 image = 2 total
+        assert stats.chunk_count == 3
         assert stats.image_count == 2

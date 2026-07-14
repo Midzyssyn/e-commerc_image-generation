@@ -313,20 +313,20 @@ class BM25Indexer:
         term_stats: List[Dict[str, Any]],
         collection: str = "default",
         doc_id: Optional[str] = None,
+        chunk_ids_to_remove: Optional[List[str]] = None,
         trace: Optional[Any] = None,
     ) -> None:
         """Incrementally add documents to the BM25 index.
 
         Loads the existing index (if any), optionally removes old postings
-        for the given *doc_id* (to support re-ingestion), merges the new
-        term stats, recomputes IDF scores, and saves.
+        for the given *chunk_ids_to_remove* or *doc_id* prefix (to support
+        re-ingestion), merges the new term stats, recomputes IDF scores, and saves.
 
         Args:
             term_stats: New term statistics from SparseEncoder.encode().
             collection: Collection name.
-            doc_id: If provided, remove existing postings whose chunk_id
-                starts with this prefix before adding new ones (idempotent
-                re-ingestion).
+            doc_id: Legacy prefix-based removal (prefer chunk_ids_to_remove).
+            chunk_ids_to_remove: Exact Chroma/BM25 chunk IDs to remove first.
             trace: Optional TraceContext.
         """
         if not term_stats:
@@ -339,7 +339,9 @@ class BM25Indexer:
             self.load(collection)
 
         # Remove stale postings for this document (re-ingest case)
-        if doc_id and self._index:
+        if chunk_ids_to_remove:
+            self.remove_chunks(chunk_ids_to_remove, collection)
+        elif doc_id and self._index:
             self.remove_document(doc_id, collection)
 
         # Reconstruct existing term_stats from current index postings
@@ -406,30 +408,122 @@ class BM25Indexer:
             del self._index[term]
 
         if removed_any:
-            # Recalculate global metadata
-            all_chunk_ids: set[str] = set()
-            total_length = 0
-            for td in self._index.values():
-                for p in td["postings"]:
-                    all_chunk_ids.add(p["chunk_id"])
-                    total_length += p["doc_length"]
-
-            num_docs = len(all_chunk_ids)
-            avg_doc_length = total_length / num_docs if num_docs else 0.0
-
-            # Recalculate IDF values
-            for td in self._index.values():
-                td["idf"] = self._calculate_idf(num_docs, td["df"])
-
-            self._metadata = {
-                "num_docs": num_docs,
-                "avg_doc_length": avg_doc_length,
-                "total_terms": len(self._index),
-                "collection": collection,
-            }
+            self._recalculate_metadata(collection)
             self._save(collection)
 
         return removed_any
+
+    def remove_chunks(
+        self,
+        chunk_ids: List[str],
+        collection: str = "default",
+    ) -> int:
+        """Remove postings for exact chunk IDs from the BM25 index.
+
+        Args:
+            chunk_ids: Chroma vector / BM25 chunk identifiers to remove.
+            collection: Collection name.
+
+        Returns:
+            Number of postings removed.
+        """
+        if not chunk_ids:
+            return 0
+
+        if not self._index:
+            if not self.load(collection):
+                return 0
+
+        remove_set = set(chunk_ids)
+        removed_count = 0
+        terms_to_delete: list[str] = []
+
+        for term, term_data in self._index.items():
+            original_len = len(term_data["postings"])
+            term_data["postings"] = [
+                p for p in term_data["postings"]
+                if p["chunk_id"] not in remove_set
+            ]
+            removed = original_len - len(term_data["postings"])
+            if removed:
+                removed_count += removed
+            if not term_data["postings"]:
+                terms_to_delete.append(term)
+            else:
+                term_data["df"] = len(term_data["postings"])
+
+        for term in terms_to_delete:
+            del self._index[term]
+
+        if removed_count:
+            self._recalculate_metadata(collection)
+            self._save(collection)
+
+        return removed_count
+
+    def prune_orphan_postings(
+        self,
+        vector_store: Any,
+        collection: str = "default",
+        batch_size: int = 100,
+    ) -> int:
+        """Remove BM25 postings whose chunk_id is missing from the vector store.
+
+        Args:
+            vector_store: Vector store with ``get_by_ids`` (e.g. ChromaStore).
+            collection: Collection name.
+            batch_size: Batch size for existence checks.
+
+        Returns:
+            Number of orphan postings removed.
+        """
+        if not self._index:
+            if not self.load(collection):
+                return 0
+
+        all_chunk_ids: list[str] = []
+        for term_data in self._index.values():
+            for posting in term_data["postings"]:
+                all_chunk_ids.append(posting["chunk_id"])
+        all_chunk_ids = list(dict.fromkeys(all_chunk_ids))
+
+        if not all_chunk_ids:
+            return 0
+
+        orphans: list[str] = []
+        for i in range(0, len(all_chunk_ids), batch_size):
+            batch = all_chunk_ids[i:i + batch_size]
+            try:
+                records = vector_store.get_by_ids(batch)
+            except Exception:
+                continue
+            for chunk_id, record in zip(batch, records):
+                if not record:
+                    orphans.append(chunk_id)
+
+        return self.remove_chunks(orphans, collection)
+
+    def _recalculate_metadata(self, collection: str) -> None:
+        """Recompute corpus-level metadata after posting changes."""
+        all_chunk_ids: set[str] = set()
+        total_length = 0
+        for td in self._index.values():
+            for p in td["postings"]:
+                all_chunk_ids.add(p["chunk_id"])
+                total_length += p["doc_length"]
+
+        num_docs = len(all_chunk_ids)
+        avg_doc_length = total_length / num_docs if num_docs else 0.0
+
+        for td in self._index.values():
+            td["idf"] = self._calculate_idf(num_docs, td["df"])
+
+        self._metadata = {
+            "num_docs": num_docs,
+            "avg_doc_length": avg_doc_length,
+            "total_terms": len(self._index),
+            "collection": collection,
+        }
     
     # ===== Private Helper Methods =====
     

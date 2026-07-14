@@ -72,6 +72,7 @@ class TestFormatUserCopySection:
         assert 'Holiday: "Father\'s Day"' in block
         assert '"Love"' in block
         assert '"Gratitude"' in block
+        assert "uncluttered background" in block
 
     def test_skips_empty_values(self) -> None:
         fields = [TemplateField(key="title", label="Main Title", type="text")]
@@ -126,3 +127,27 @@ class TestAppendCopyRuleToPrompt:
             fields,
         )
         assert "Premium Quality" in result
+
+    def test_appends_language_lock_when_language_provided(self) -> None:
+        fields = [TemplateField(key="headline", label="Headline", type="text")]
+        result = append_copy_rule_to_prompt(
+            "Base prompt.",
+            {"headline": "Premium Quality"},
+            fields,
+            on_image_copy_language="English",
+        )
+        assert "TEXT LANGUAGE LOCK (CRITICAL):" in result
+        assert "MUST be in English only" in result
+
+    def test_adds_language_lock_when_copy_already_present(self) -> None:
+        fields = [TemplateField(key="headline", label="Headline", type="text")]
+        base = "SCENE\nHeadline: Premium Quality"
+        result = append_copy_rule_to_prompt(
+            base,
+            {"headline": "Premium Quality"},
+            fields,
+            on_image_copy_language="English",
+        )
+        assert "TEXT LANGUAGE LOCK (CRITICAL):" in result
+        assert "MUST be in English only" in result
+        assert result.startswith("SCENE\nHeadline: Premium Quality")

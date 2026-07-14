@@ -17,7 +17,7 @@ prompt_fragment: |
 
   Amazon A+ Content usage scene banner, horizontal A+ Content banner.
 
-  Lifestyle environment with product in authentic use; person or environment as scale reference (15–25% product height).
+  Lifestyle environment with product in authentic use; person or environment as scale reference (12–20% product height).
 
   Optional headline zone top; scene highlights as side or bottom strip when copy provided.
 
@@ -28,9 +28,9 @@ prompt_fragment: |
 prompt_fragment_zh: |
   布局要求：
 
-  Amazon A+ 产品场景横幅，横版 A+ 横幅。
+  产品场景横幅，横版 A+ 横幅。
 
-  真实使用环境 lifestyle 构图；人物或环境作比例参照（产品约占 15–25%）。
+  真实使用环境 lifestyle 构图；人物或环境作比例参照（产品约占 12–20%）。
 
   全部 copy 为空时仅场景摄影，无文字。
 

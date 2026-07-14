@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import io
 import json
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 import pytest
+from PIL import Image
 
 from src.libs.llm.base_llm import ChatResponse
 from src.listing.image_generation.creative_planning_tool import CreativePlanningTool
@@ -66,18 +68,41 @@ PROMPT_JSON = json.dumps(
 )
 
 
+def _make_png(width: int, height: int) -> bytes:
+    img = Image.new("RGB", (width, height), color="white")
+    buf = io.BytesIO()
+    img.save(buf, format="PNG")
+    return buf.getvalue()
+
+
+def _mock_generate_image_response(**kwargs) -> ImageGenerationResponse:
+    size = kwargs.get("size") or "1024x1024"
+    w_str, h_str = size.lower().split("x", 1)
+    return ImageGenerationResponse(
+        image_bytes=_make_png(int(w_str), int(h_str)),
+        mime_type="image/png",
+        provider="gpt_image",
+        model="doubao-seedream-4-5",
+    )
+
+
+def _configure_mock_image_provider(mock_provider: MagicMock) -> None:
+    mock_provider.generate_image.side_effect = _mock_generate_image_response
+
+
 @pytest.fixture
 def mock_settings():
     settings = MagicMock()
     settings.vision_llm = None
     img_cfg = MagicMock()
     img_cfg.provider = "gpt_image"
-    img_cfg.model = "dall-e-3"
+    img_cfg.model = "doubao-seedream-4-5-251128"
     img_cfg.size = "1024x1024"
     img_cfg.output_collection = "product_generation"
     img_cfg.api_key = "test-key"
     img_cfg.base_url = "https://api.openai.com/v1"
     img_cfg.max_concurrency = 3
+    img_cfg.seedream_min_pixels = 3_686_400
     settings.image_generation = img_cfg
     return settings
 
@@ -234,6 +259,32 @@ class TestCreativePlanningTool:
         assert result.layout_reference_by_type
         assert result.layout_reference_by_type["white_bg"].source_asset_ids == ["pure_white_studio"]
 
+    def test_run_applies_layout_brief_to_plan_description(
+        self, mock_settings, tmp_path: Path
+    ) -> None:
+        mock_llm = MagicMock()
+        mock_llm.chat.return_value = ChatResponse(content=PLANNING_JSON, model="test-llm")
+
+        ref = tmp_path / "ref.png"
+        ref.write_bytes(b"fake")
+
+        tool = CreativePlanningTool(settings=mock_settings, llm=mock_llm)
+        with patch(
+            "src.listing.image_generation.product_analysis_tool.ProductAnalysisTool.extract_visual_identity",
+            return_value="详细视觉锁定文档",
+        ):
+            result = tool.run(
+                ProductInfo(product_name="Pillow", product_images=[str(ref)]),
+                selected_layout_assets_by_type={"usage_scenario": "usage_environment_dual"},
+            )
+
+        usage_item = next(
+            item for item in result.image_plan if item.image_type == "usage_scenario"
+        )
+        assert "【主体位置】" in usage_item.description
+        assert "分屏" in usage_item.description
+        assert "ON-IMAGE" not in usage_item.description
+
     def test_run_populates_variant_defaults_without_manual_layout_pick(
         self, mock_settings, tmp_path: Path
     ) -> None:
@@ -271,12 +322,7 @@ class TestProductImageWorkflow:
         ]
 
         mock_provider = MagicMock()
-        mock_provider.generate_image.return_value = ImageGenerationResponse(
-            image_bytes=b"fake-png",
-            mime_type="image/png",
-            provider="gpt_image",
-            model="dall-e-3",
-        )
+        _configure_mock_image_provider(mock_provider)
 
         creative = CreativePlanningTool(settings=mock_settings, llm=mock_llm)
         from src.listing.image_generation.dto import CreativePlanningResult, ProductAnalysis, ImagePlanItem
@@ -365,12 +411,7 @@ class TestImageGenerationToolPreResolve:
         self, mock_settings, tmp_path: Path
     ) -> None:
         mock_provider = MagicMock()
-        mock_provider.generate_image.return_value = ImageGenerationResponse(
-            image_bytes=b"fake-png",
-            mime_type="image/png",
-            provider="gpt_image",
-            model="dall-e-3",
-        )
+        _configure_mock_image_provider(mock_provider)
         tool = ImageGenerationTool(settings=mock_settings, output_dir=tmp_path)
         tool._provider = mock_provider
 
@@ -388,7 +429,7 @@ class TestImageGenerationToolPreResolve:
         mock_provider.generate_image.assert_called_once_with(
             prompt="test prompt",
             reference_images=resolved,
-            size="1024x1024",
+            size="1920x1920",
         )
 
 
@@ -428,12 +469,7 @@ class TestProductImageWorkflowOptimizations:
         mock_llm = MagicMock()
         prompt_agent = PromptAgent(settings=mock_settings, llm=mock_llm)
         mock_provider = MagicMock()
-        mock_provider.generate_image.return_value = ImageGenerationResponse(
-            image_bytes=b"fake-png",
-            mime_type="image/png",
-            provider="gpt_image",
-            model="dall-e-3",
-        )
+        _configure_mock_image_provider(mock_provider)
         image_tool = ImageGenerationTool(settings=mock_settings, output_dir=tmp_path)
         image_tool._provider = mock_provider
 
@@ -482,12 +518,7 @@ class TestProductImageWorkflowOptimizations:
         mock_llm = MagicMock()
         prompt_agent = PromptAgent(settings=mock_settings, llm=mock_llm)
         mock_provider = MagicMock()
-        mock_provider.generate_image.return_value = ImageGenerationResponse(
-            image_bytes=b"fake-png",
-            mime_type="image/png",
-            provider="gpt_image",
-            model="dall-e-3",
-        )
+        _configure_mock_image_provider(mock_provider)
         image_tool = ImageGenerationTool(settings=mock_settings, output_dir=tmp_path)
         image_tool._provider = mock_provider
 
@@ -543,7 +574,7 @@ class TestProductImageWorkflowOptimizations:
         assert failed == 0
         assert len(generated) == 1
         call_kwargs = mock_provider.generate_image.call_args.kwargs
-        assert call_kwargs["size"] == "1536x864"
+        assert call_kwargs["size"] == "2560x1440"
         assert "IMAGE USAGE RULE" not in call_kwargs["prompt"]
         assert "SCENE SCALE LOCK" in call_kwargs["prompt"]
         assert "IMAGE USAGE RULE" not in prompts[0]["prompt"]
@@ -558,12 +589,7 @@ class TestProductImageWorkflowOptimizations:
         mock_llm = MagicMock()
         prompt_agent = PromptAgent(settings=mock_settings, llm=mock_llm)
         mock_provider = MagicMock()
-        mock_provider.generate_image.return_value = ImageGenerationResponse(
-            image_bytes=b"fake-png",
-            mime_type="image/png",
-            provider="gpt_image",
-            model="dall-e-3",
-        )
+        _configure_mock_image_provider(mock_provider)
         image_tool = ImageGenerationTool(settings=mock_settings, output_dir=tmp_path)
         image_tool._provider = mock_provider
 
@@ -605,7 +631,7 @@ class TestProductImageWorkflowOptimizations:
         assert "MAIN IMAGE SCALE LOCK" in white_bg_prompt
         assert "SCENE SCALE LOCK" in usage_prompt
 
-    def test_generate_images_resolves_reference_images_once(
+    def test_generate_images_resolves_reference_images_per_slot(
         self, mock_settings, tmp_path: Path
     ) -> None:
         from src.listing.image_generation.dto import PromptAgentResult
@@ -614,12 +640,7 @@ class TestProductImageWorkflowOptimizations:
         mock_llm = MagicMock()
         prompt_agent = PromptAgent(settings=mock_settings, llm=mock_llm)
         mock_provider = MagicMock()
-        mock_provider.generate_image.return_value = ImageGenerationResponse(
-            image_bytes=b"fake-png",
-            mime_type="image/png",
-            provider="gpt_image",
-            model="dall-e-3",
-        )
+        _configure_mock_image_provider(mock_provider)
         image_tool = ImageGenerationTool(settings=mock_settings, output_dir=tmp_path)
         image_tool._provider = mock_provider
 
@@ -656,8 +677,66 @@ class TestProductImageWorkflowOptimizations:
                     variant_indices=[0],
                 )
 
-        mock_resolve.assert_called_once()
+        mock_resolve.assert_called()
+        assert mock_resolve.call_count >= 1
         assert mock_provider.generate_image.call_count == 2
+
+    def test_generate_images_routes_composition_refs_for_usage_scenario(
+        self, mock_settings, tmp_path: Path
+    ) -> None:
+        from src.listing.image_generation.dto import PromptAgentResult
+        from src.listing.image_generation.prompt_agent import PromptAgent
+
+        mock_llm = MagicMock()
+        prompt_agent = PromptAgent(settings=mock_settings, llm=mock_llm)
+        mock_provider = MagicMock()
+        _configure_mock_image_provider(mock_provider)
+        image_tool = ImageGenerationTool(settings=mock_settings, output_dir=tmp_path)
+        image_tool._provider = mock_provider
+
+        detail = tmp_path / "detail.jpg"
+        composition = tmp_path / "scene.jpg"
+        detail.write_bytes(b"detail")
+        composition.write_bytes(b"scene")
+        planning = self._build_planning()
+
+        workflow = ProductImageWorkflow(
+            settings=mock_settings,
+            prompt_agent=prompt_agent,
+            image_generation=image_tool,
+            output_dir=tmp_path,
+        )
+
+        prompt_result = PromptAgentResult(
+            title="T",
+            subtitle="S",
+            prompt=LONG_PROMPT,
+            image_type="usage_scenario",
+        )
+        with patch.object(prompt_agent, "run", return_value=prompt_result):
+            with patch(
+                "src.listing.image_generation.workflow.resolve_product_images"
+            ) as mock_resolve:
+                mock_resolve.side_effect = lambda paths: [
+                    MagicMock(data=path.encode(), mime_type="image/jpeg") for path in paths
+                ]
+                _, _, prompts, failed = workflow.generate_images(
+                    request=ProductImageRequest(
+                        product_name="Pillow",
+                        product_detail_images=[str(detail)],
+                        product_composition_images=[str(composition)],
+                    ),
+                    planning_result=planning,
+                    image_types=["usage_scenario"],
+                    variant_indices=[0],
+                )
+
+        mock_resolve.assert_called_once_with([str(composition), str(detail)])
+        assert failed == 0
+        usage_prompt = prompts[0]["prompt"]
+        assert "COMPOSITION REFERENCE ROLE (CRITICAL):" in usage_prompt
+        assert "DO NOT copy reference framing" not in usage_prompt
+        assert "Composition reference image(s) define scene framing" in usage_prompt
 
     def _setup_workflow(self, mock_settings, tmp_path: Path):
         from src.listing.image_generation.dto import PromptAgentResult
@@ -666,12 +745,7 @@ class TestProductImageWorkflowOptimizations:
         mock_llm = MagicMock()
         prompt_agent = PromptAgent(settings=mock_settings, llm=mock_llm)
         mock_provider = MagicMock()
-        mock_provider.generate_image.return_value = ImageGenerationResponse(
-            image_bytes=b"fake-png",
-            mime_type="image/png",
-            provider="gpt_image",
-            model="dall-e-3",
-        )
+        _configure_mock_image_provider(mock_provider)
         image_tool = ImageGenerationTool(settings=mock_settings, output_dir=tmp_path)
         image_tool._provider = mock_provider
 

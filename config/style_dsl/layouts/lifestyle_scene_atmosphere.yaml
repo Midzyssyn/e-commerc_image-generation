@@ -18,7 +18,7 @@ prompt_fragment: 'Layout Requirements:
   Use an editorial lifestyle scene composition emphasizing atmosphere, mood, and human presence.
 
 
-  The product appears at realistic scale (approximately 12-20% of frame height) within a rich lifestyle environment.
+  The product appears at realistic scale (approximately 10-18% of frame height) within a rich lifestyle environment.
 
 
   Include human figures or implied human presence when appropriate to reinforce emotional connection.
@@ -60,7 +60,7 @@ prompt_fragment: 'Layout Requirements:
 prompt_fragment_zh: '布局要求：
 
 
-  编辑风生活方式单场景构图，强调氛围、情绪与人物存在感；产品约占画面高度 12–20%，置于丰富 lifestyle 环境中。
+  编辑风生活方式单场景构图，强调氛围、情绪与人物存在感；产品约占画面高度 10–18%，置于丰富 lifestyle 环境中。
 
 
   不使用分屏对比；为场景描述、氛围说明、情感卖点保留可选空白文案区；无用户文案时不渲染任何画面文字。

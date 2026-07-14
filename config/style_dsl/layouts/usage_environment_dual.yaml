@@ -24,7 +24,7 @@ prompt_fragment: 'Layout Requirements:
   Both halves must share consistent lighting, color temperature, and photographic style.
 
 
-  The product on each side must appear at consistent realistic scale (approximately 12-22% of each half''s frame height).
+  The product on each side must appear at consistent realistic scale (approximately 10-18% of each half''s frame height).
 
 
   LEFT SCENE: first usage environment with clear user action context.
@@ -64,7 +64,7 @@ prompt_fragment_zh: '布局要求：
   横版左右分屏，展示同一产品在两种不同运用环境中的使用方式，强调「人在做什么」和「在哪里用」。
 
 
-  左右环境风格一致，产品比例约 12–22%；为场景标题、用户动作、环境细节保留可选空白标签区。
+  左右环境风格一致，产品比例约 10–18%；为场景标题、用户动作、环境细节保留可选空白标签区。
 
 
   无用户表单输入时不渲染任何画面文字。

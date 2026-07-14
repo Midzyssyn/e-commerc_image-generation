@@ -252,3 +252,30 @@ class TestDashboardSmoke:
         )
         text = _collect_text(at)
         assert "evaluation" in text.lower() or "panel" in text.lower()
+
+    # ------------------------------------------------------------------
+    # 7. Listing Optimizer Manager page
+    # ------------------------------------------------------------------
+
+    @pytest.mark.e2e
+    def test_listing_optimizer_manager_page_renders(self) -> None:
+        """Listing Optimizer Manager page loads without errors."""
+        from streamlit.testing.v1 import AppTest
+
+        def page_script():
+            from src.observability.dashboard.pages.listing_optimizer_manager import render
+            render()
+
+        at = AppTest.from_function(page_script, default_timeout=10)
+
+        with patch(
+            "src.observability.dashboard.pages.listing_optimizer_manager._list_collection_options",
+            return_value=["default"],
+        ):
+            at.run()
+
+        assert not at.exception, (
+            f"Listing Optimizer Manager page raised an exception: {at.exception}"
+        )
+        text = _collect_text(at)
+        assert "listing" in text.lower() or "优化" in text

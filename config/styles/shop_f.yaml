@@ -11,3 +11,15 @@ keywords:
   - home
   - inviting
   - domestic
+palette:
+  - "#FFF8ED"
+  - "#F4D6A6"
+  - "#C58A45"
+  - "#2F3A2F"
+  - "#8FA478"
+  - "#E76F51"
+style_reference:
+  title: Natural warm style
+  typography: Rounded friendly retail type
+  material: Tactile surfaces and refined textures
+  density: rich

@@ -28,11 +28,28 @@ class TestHumanRevisionMerge(unittest.TestCase):
     def test_resolve_final_prompt_full_override(self) -> None:
         result = resolve_final_prompt(
             "AI prompt",
-            slot_notes="slot",
-            variant_notes="variant",
             full_override="Employee full prompt",
         )
         self.assertEqual(result, "Employee full prompt")
+
+    def test_resolve_final_prompt_full_override_with_notes(self) -> None:
+        result = resolve_final_prompt(
+            "AI prompt",
+            variant_notes="warmer lighting",
+            full_override="Employee full prompt",
+        )
+        self.assertIn("Employee full prompt", result)
+        self.assertIn(REVISION_HEADER, result)
+        self.assertIn("warmer lighting", result)
+
+    def test_human_revision_active_for_variant(self) -> None:
+        from src.listing.image_generation.human_revision import human_revision_active_for_variant
+
+        revision = HumanRevision(
+            variant_revision_notes={"white_bg": {0: "warmer"}},
+        )
+        self.assertTrue(human_revision_active_for_variant(revision, "white_bg", 0))
+        self.assertFalse(human_revision_active_for_variant(revision, "white_bg", 1))
 
     def test_resolve_final_prompt_append_notes(self) -> None:
         result = resolve_final_prompt(
@@ -52,6 +69,7 @@ class TestHumanRevisionMerge(unittest.TestCase):
             variant_revision_notes={"white_bg": {0: "45 degree angle"}},
             prompt_overrides={"white_bg": {1: "Full custom prompt"}},
             prompt_zh_overrides={"white_bg": {0: "中文 Prompt 编辑"}},
+            variant_iteration_base={"white_bg": {0: "/tmp/generated.png"}},
         )
         restored = HumanRevision.from_dict(revision.to_dict())
         self.assertEqual(restored.slot_revision_notes["white_bg"], "pure white bg")
@@ -59,6 +77,7 @@ class TestHumanRevisionMerge(unittest.TestCase):
         self.assertEqual(restored.variant_revision_notes["white_bg"][0], "45 degree angle")
         self.assertEqual(restored.prompt_overrides["white_bg"][1], "Full custom prompt")
         self.assertEqual(restored.prompt_zh_overrides["white_bg"][0], "中文 Prompt 编辑")
+        self.assertEqual(restored.variant_iteration_base["white_bg"][0], "/tmp/generated.png")
 
 
 if __name__ == "__main__":

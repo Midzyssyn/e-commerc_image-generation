@@ -1,6 +1,6 @@
 usage_scenario:
-  frame_height_min: 12
-  frame_height_max: 22
+  frame_height_min: 10
+  frame_height_max: 18
   scene_hint: "dual usage environment; consistent product scale on both sides"
   scale_anchors:
     - room furniture
@@ -10,8 +10,8 @@ usage_scenario:
     - monitor or keyboard
 
 product_scene:
-  frame_height_min: 12
-  frame_height_max: 20
+  frame_height_min: 10
+  frame_height_max: 18
   scene_hint: "editorial lifestyle scene with human presence as scale reference"
   scale_anchors:
     - human hand
@@ -43,14 +43,14 @@ aplus_product_details:
   scale_anchors: []
 
 aplus_advantage_comparison:
-  frame_height_min: 15
-  frame_height_max: 25
+  frame_height_min: 12
+  frame_height_max: 20
   scene_hint: "horizontal A+ advantage comparison table banner"
   scale_anchors: []
 
 aplus_usage_scene:
-  frame_height_min: 15
-  frame_height_max: 25
+  frame_height_min: 12
+  frame_height_max: 20
   scene_hint: "horizontal A+ lifestyle usage scene banner"
   scale_anchors:
     - desk surface

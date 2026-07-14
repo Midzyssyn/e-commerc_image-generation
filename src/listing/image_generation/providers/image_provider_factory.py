@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING, Dict, Type
 
 from src.listing.image_generation.providers.base_image_provider import BaseImageProvider
 from src.listing.image_generation.providers.gpt_image_provider import GPTImageProvider
+from src.listing.image_generation.providers.wan_image_provider import WanImageProvider
 
 if TYPE_CHECKING:
     from src.core.settings import Settings
@@ -16,6 +17,7 @@ class ImageProviderFactory:
 
     _PROVIDERS: Dict[str, Type[BaseImageProvider]] = {
         "gpt_image": GPTImageProvider,
+        "wan_image": WanImageProvider,
     }
 
     @classmethod

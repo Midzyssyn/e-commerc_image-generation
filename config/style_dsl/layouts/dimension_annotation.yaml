@@ -46,6 +46,13 @@ prompt_fragment: 'Layout Requirements:
 
   - Dimension lines and arrows may appear without numeric labels unless user copy is provided.
 
+  DIMENSION PLACEMENT (CRITICAL):
+  - Height/vertical labels bind to VERTICAL dimension lines only (left or right of product).
+  - Width/Depth/Length/horizontal labels bind to HORIZONTAL dimension lines only (above or below product).
+  - Diameter labels bind to diameter annotation lines; Capacity/Weight labels use separate callout boxes.
+  - Each user label appears exactly once; do NOT duplicate, swap axes, or repeat unit/reference text on every line.
+  - Do NOT render headlines, selling points, or extra measurement numbers beyond user template inputs.
+
 
   VISUAL STYLE SYSTEM:
 
@@ -75,4 +82,10 @@ prompt_fragment_zh: '布局要求：
 
   - 若文案字段为空或未提供，对应文字区域必须完全留白。
 
-  - 禁止编造占位文案、示例标题、乱码字符或默认标签。'
+  - 禁止编造占位文案、示例标题、乱码字符或默认标签。
+
+  尺寸标注绑定（关键）：
+  - 高度类文案只绑竖直尺寸线（产品左/右侧）；宽度/深度/长度类只绑水平尺寸线（产品上/下方）。
+  - 直径绑直径标注线；容量/重量用独立 callout，不得挂在长宽高尺寸线上。
+  - 每条用户 label 只出现一次，禁止标反、重复或在每条线旁重复写单位/参照物文字。
+  - 禁止 headline、卖点或与尺寸无关的多余文案。'

@@ -15,10 +15,12 @@ from src.listing.image_generation.dto import (
     CreativePlanningResult,
     GeneratedImageItem,
     ImagePlanItem,
+    MAX_REFERENCE_IMAGES,
     ProductImageRequest,
     ProductImageWorkflowResult,
     SizeProfile,
     StyleProfile,
+    StyleReferenceEditState,
 )
 from src.listing.image_generation.mode_registry import (
     image_types_for_mode,
@@ -33,16 +35,39 @@ from src.listing.image_generation.size_profile_loader import (
     size_profile_at_index,
 )
 from src.listing.image_generation.dynamic_form import resolve_slot_inputs
-from src.listing.image_generation.human_revision import resolve_final_prompt
+from src.listing.image_generation.human_revision import (
+    human_revision_active_for_variant,
+    resolve_final_prompt,
+)
 from src.listing.image_generation.image_generation_tool import ImageGenerationTool
-from src.listing.image_generation.image_loader import resolve_product_images
-from src.listing.image_generation.product_scale import append_scale_rule_to_prompt
+from src.listing.image_generation.image_loader import resolve_product_images, resolve_style_images
+from src.listing.image_generation.marketplace_registry import get_marketplace
+from src.listing.image_generation.layout_prompt_renderer import (
+    append_layout_rule_to_prompt,
+    render_layout_brief_to_en,
+)
+from src.listing.image_generation.product_scale import (
+    append_creative_plan_update_to_prompt,
+    append_iteration_edit_role_to_prompt,
+    append_reference_role_to_prompt,
+    append_scale_rule_to_prompt,
+    append_style_reference_role_to_prompt,
+)
+from src.listing.image_generation.forbidden_elements import append_forbidden_elements_to_prompt
+from src.listing.image_generation.dimension_annotation_rules import (
+    append_dimension_annotation_lock_to_prompt,
+)
+from src.listing.image_generation.reference_image_router import (
+    ReferencePromptMode,
+    resolve_generation_ref_paths,
+)
 from src.listing.image_generation.slot_dimensions import resolve_slot_dimensions
 from src.listing.image_generation.template_copy import append_copy_rule_to_prompt
 from src.listing.image_generation.plan_variants import PlanVariantTask, expand_plan_items
 from src.listing.image_generation.planner import ProductImagePlanner
 from src.listing.image_generation.prompt_agent import PromptAgent
-from src.listing.image_generation.style_loader import default_shop_style_id, merge_styles
+from src.listing.image_generation.style_loader import default_shop_style_id, merge_styles, merge_styles_with_edit_state
+from src.listing.image_generation.style_reference_renderer import resolve_request_style_reference_paths
 from src.listing.image_generation.template_loader import (
     render_prompt_template,
     resolve_base_layout_rules,
@@ -58,6 +83,10 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 ProgressCallback = Callable[[str, int, int, str], None]
+
+
+def _on_image_copy_language(request: ProductImageRequest) -> str:
+    return get_marketplace(request.marketplace_site_id).on_image_copy_language
 
 
 def _slot_size_profiles(plan_item: ImagePlanItem, request: ProductImageRequest) -> List[SizeProfile]:
@@ -112,6 +141,103 @@ class _SlotGenerationResult:
     error: Optional[Exception] = None
 
 
+def _style_profile_for_request(request: ProductImageRequest) -> StyleProfile:
+    style_ids = list(request.selected_style_ids or [])
+    if not style_ids:
+        default_id = default_shop_style_id()
+        if default_id:
+            style_ids = [default_id]
+    edit_raw = request.style_edit_state or {}
+    edit_state = StyleReferenceEditState.from_dict(edit_raw) if edit_raw else None
+    if edit_state and (edit_state.palette or edit_state.lighting.strip()):
+        return merge_styles_with_edit_state(style_ids, edit_state)
+    return merge_styles(style_ids)
+
+
+def _should_attach_style_reference(image_type: str, style_reference_paths: List[str]) -> bool:
+    normalized = (image_type or "").strip().lower()
+    if normalized == "white_bg":
+        return False
+    return bool(style_reference_paths)
+
+
+def _resolve_refs_for_slot(
+    request: ProductImageRequest,
+    image_type: str,
+    *,
+    variant_index: int = 0,
+) -> tuple[List[tuple[bytes, str]], ReferencePromptMode, bool, bool]:
+    if not request.to_product_info().all_reference_paths():
+        raise ValueError("生图必须上传商品参考图")
+    ref_paths, reference_mode = resolve_generation_ref_paths(image_type, request)
+    if not ref_paths:
+        raise ValueError(f"{image_type} 缺少可用的商品参考图")
+    resolved = [
+        (item.data, item.mime_type) for item in resolve_product_images(ref_paths)
+    ]
+    iteration_base_attached = False
+    iteration_path = (
+        request.human_revision.variant_iteration_base.get(image_type, {}).get(variant_index)
+    )
+    if iteration_path and str(iteration_path).strip():
+        base_items = resolve_product_images([str(iteration_path).strip()])
+        if not base_items:
+            raise ValueError(f"{image_type} 迭代成图不可用: {iteration_path}")
+        resolved = [(base_items[0].data, base_items[0].mime_type)] + resolved
+        iteration_base_attached = True
+    style_paths = resolve_request_style_reference_paths(request)
+    style_attached = _should_attach_style_reference(image_type, style_paths)
+    if style_attached:
+        style_refs = resolve_style_images(style_paths[:1])
+        if len(resolved) + len(style_refs) > MAX_REFERENCE_IMAGES:
+            raise ValueError(
+                f"商品参考图加隐藏风格参考图不能超过 {MAX_REFERENCE_IMAGES} 张，"
+                f"当前 {len(resolved) + len(style_refs)} 张"
+            )
+        resolved.extend([(item.data, item.mime_type) for item in style_refs])
+    return resolved, reference_mode, style_attached, iteration_base_attached
+
+
+def _finalize_generation_prompt(
+    prompt: str,
+    image_type: str,
+    layout_en_block: str,
+    *,
+    reference_mode: ReferencePromptMode,
+    forbidden_elements: Optional[str] = None,
+    style_reference_attached: bool = False,
+    iteration_base_attached: bool = False,
+    plan_description: str = "",
+    apply_creative_plan_update: bool = True,
+    human_revision_active: bool = False,
+) -> str:
+    final_prompt = append_layout_rule_to_prompt(prompt, layout_en_block)
+    final_prompt = append_scale_rule_to_prompt(
+        final_prompt,
+        image_type,
+        reference_mode=reference_mode,
+    )
+    final_prompt = append_reference_role_to_prompt(
+        final_prompt,
+        image_type,
+        reference_mode=reference_mode,
+    )
+    if iteration_base_attached:
+        final_prompt = append_iteration_edit_role_to_prompt(
+            final_prompt,
+            human_revision_active=human_revision_active,
+        )
+        if apply_creative_plan_update:
+            final_prompt = append_creative_plan_update_to_prompt(
+                final_prompt,
+                plan_description,
+            )
+    if style_reference_attached:
+        final_prompt = append_style_reference_role_to_prompt(final_prompt)
+    final_prompt = append_forbidden_elements_to_prompt(final_prompt, forbidden_elements)
+    return final_prompt
+
+
 def _layout_brief_for_slot(
     planning_result: CreativePlanningResult,
     image_type: str,
@@ -147,7 +273,6 @@ def _process_aplus_slot_multi_size(
     steps: Sequence[str],
     prompt_agent: PromptAgent,
     image_tool: ImageGenerationTool,
-    resolved_refs: Optional[List[tuple[bytes, str]]],
     llm=None,
     settings: Optional[Settings] = None,
 ) -> List[_SlotGenerationResult]:
@@ -201,9 +326,20 @@ def _process_aplus_slot_multi_size(
                 layout_variant=template.layout_variant,
             )
         )
-        effective_layout_rules, template_copy_context = resolve_effective_layout_rules(
+        _, template_copy_context = resolve_effective_layout_rules(
             rendered_template_prompt,
             layout_reference_brief,
+        )
+        layout_en_block = render_layout_brief_to_en(
+            layout_reference_brief,
+            layout_variant=template.layout_variant,
+        )
+
+        _, reference_mode = resolve_generation_ref_paths(image_type, request)
+        style_paths = resolve_request_style_reference_paths(request)
+        style_reference_attached = _should_attach_style_reference(image_type, style_paths)
+        iteration_base_attached = bool(
+            request.human_revision.variant_iteration_base.get(image_type, {}).get(0)
         )
 
         prompt_result = prompt_agent.run(
@@ -211,11 +347,8 @@ def _process_aplus_slot_multi_size(
             image_type=image_type,
             style_profile=style_profile,
             template_type=template.template_id,
-            layout_variant=template.layout_variant,
             template_inputs=inputs,
             rendered_template_prompt=template_copy_context,
-            effective_layout_rules=effective_layout_rules,
-            layout_reference_brief=layout_reference_brief,
             template_fields=template.fields,
             persona=plan_item.persona,
             scene=plan_item.scene,
@@ -223,23 +356,48 @@ def _process_aplus_slot_multi_size(
             plan_description=plan_item.description,
             visual_identity_brief=planning_result.visual_identity_brief,
             marketplace_site_id=request.marketplace_site_id,
+            forbidden_elements=request.forbidden_elements or "",
+            reference_mode=reference_mode,
         )
 
         revision = request.human_revision
         slot_notes = revision.slot_revision_notes.get(image_type, "")
         variant_notes = revision.variant_revision_notes.get(image_type, {}).get(0, "")
         full_override = revision.prompt_overrides.get(image_type, {}).get(0)
+        human_revision_active = human_revision_active_for_variant(revision, image_type, 0)
         final_prompt = resolve_final_prompt(
             prompt_result.prompt,
             slot_notes=slot_notes,
             variant_notes=variant_notes,
             full_override=full_override,
         )
-        final_prompt = append_scale_rule_to_prompt(final_prompt, image_type)
-        final_prompt = append_copy_rule_to_prompt(final_prompt, inputs, template.fields)
+        final_prompt = _finalize_generation_prompt(
+            final_prompt,
+            image_type,
+            layout_en_block,
+            reference_mode=reference_mode,
+            forbidden_elements=request.forbidden_elements,
+            style_reference_attached=style_reference_attached,
+            iteration_base_attached=iteration_base_attached,
+            plan_description=plan_item.description,
+            apply_creative_plan_update=not human_revision_active,
+            human_revision_active=human_revision_active,
+        )
+        final_prompt = append_copy_rule_to_prompt(
+            final_prompt,
+            inputs,
+            template.fields,
+            on_image_copy_language=_on_image_copy_language(request),
+        )
+        final_prompt = append_dimension_annotation_lock_to_prompt(
+            final_prompt, image_type, inputs
+        )
 
         generated_by_index: dict[int, GeneratedImageItem] = {}
         if "image_generation" in steps:
+            resolved_refs, _, _, _ = _resolve_refs_for_slot(
+                request, image_type, variant_index=0
+            )
             targets = [
                 (
                     f"{image_type}_{profile.profile_id}.png",
@@ -318,7 +476,6 @@ def _process_slot(
     steps: Sequence[str],
     prompt_agent: PromptAgent,
     image_tool: ImageGenerationTool,
-    resolved_refs: Optional[List[tuple[bytes, str]]],
     llm=None,
     settings: Optional[Settings] = None,
 ) -> _SlotGenerationResult:
@@ -365,9 +522,20 @@ def _process_slot(
                 layout_variant=template.layout_variant,
             )
         )
-        effective_layout_rules, template_copy_context = resolve_effective_layout_rules(
+        _, template_copy_context = resolve_effective_layout_rules(
             rendered_template_prompt,
             layout_reference_brief,
+        )
+        layout_en_block = render_layout_brief_to_en(
+            layout_reference_brief,
+            layout_variant=template.layout_variant,
+        )
+
+        _, reference_mode = resolve_generation_ref_paths(image_type, request)
+        style_paths = resolve_request_style_reference_paths(request)
+        style_reference_attached = _should_attach_style_reference(image_type, style_paths)
+        iteration_base_attached = bool(
+            request.human_revision.variant_iteration_base.get(image_type, {}).get(variant_index)
         )
 
         prompt_result = prompt_agent.run(
@@ -375,11 +543,8 @@ def _process_slot(
             image_type=image_type,
             style_profile=style_profile,
             template_type=template.template_id,
-            layout_variant=template.layout_variant,
             template_inputs=inputs,
             rendered_template_prompt=template_copy_context,
-            effective_layout_rules=effective_layout_rules,
-            layout_reference_brief=layout_reference_brief,
             template_fields=template.fields,
             persona=plan_item.persona,
             scene=plan_item.scene,
@@ -387,12 +552,17 @@ def _process_slot(
             plan_description=plan_item.description,
             visual_identity_brief=planning_result.visual_identity_brief,
             marketplace_site_id=request.marketplace_site_id,
+            forbidden_elements=request.forbidden_elements or "",
+            reference_mode=reference_mode,
         )
 
         revision = request.human_revision
         slot_notes = revision.slot_revision_notes.get(image_type, "")
         variant_notes = revision.variant_revision_notes.get(image_type, {}).get(variant_index, "")
         full_override = revision.prompt_overrides.get(image_type, {}).get(variant_index)
+        human_revision_active = human_revision_active_for_variant(
+            revision, image_type, variant_index
+        )
         final_prompt = resolve_final_prompt(
             prompt_result.prompt,
             slot_notes=slot_notes,
@@ -407,8 +577,27 @@ def _process_slot(
             else None
         )
         width, height, size = resolve_slot_dimensions(plan_item, size_profile=size_profile)
-        final_prompt = append_scale_rule_to_prompt(final_prompt, image_type)
-        final_prompt = append_copy_rule_to_prompt(final_prompt, inputs, template.fields)
+        final_prompt = _finalize_generation_prompt(
+            final_prompt,
+            image_type,
+            layout_en_block,
+            reference_mode=reference_mode,
+            forbidden_elements=request.forbidden_elements,
+            style_reference_attached=style_reference_attached,
+            iteration_base_attached=iteration_base_attached,
+            plan_description=plan_item.description,
+            apply_creative_plan_update=not human_revision_active,
+            human_revision_active=human_revision_active,
+        )
+        final_prompt = append_copy_rule_to_prompt(
+            final_prompt,
+            inputs,
+            template.fields,
+            on_image_copy_language=_on_image_copy_language(request),
+        )
+        final_prompt = append_dimension_annotation_lock_to_prompt(
+            final_prompt, image_type, inputs
+        )
 
         copy_item = {
             "image_type": image_type,
@@ -431,6 +620,9 @@ def _process_slot(
 
         generated_item: Optional[GeneratedImageItem] = None
         if "image_generation" in steps:
+            resolved_refs, _, _, _ = _resolve_refs_for_slot(
+                request, image_type, variant_index=variant_index
+            )
             if size_profile is not None:
                 output_filename = f"{image_type}_{size_profile.profile_id}.png"
             else:
@@ -563,7 +755,7 @@ class ProductImageWorkflow:
             default_id = default_shop_style_id()
             if default_id:
                 style_ids = [default_id]
-        style_profile = merge_styles(style_ids)
+        style_profile = _style_profile_for_request(request)
         return self._get_creative_planning().run(
             request.to_product_info(),
             style_profile=style_profile,
@@ -606,18 +798,11 @@ class ProductImageWorkflow:
         per_type_count = images_per_type_for_mode(request.generation_mode)
         is_aplus = normalize_generation_mode(request.generation_mode) == "aplus"
 
-        style_ids = list(request.selected_style_ids or [])
-        style_profile = merge_styles(style_ids)
+        style_profile = _style_profile_for_request(request)
 
-        resolved_refs: Optional[List[tuple[bytes, str]]] = None
         if "image_generation" in steps:
-            ref_paths = request.to_product_info().all_reference_paths()
-            if not ref_paths:
+            if not request.to_product_info().all_reference_paths():
                 raise ValueError("生图必须上传商品参考图")
-            resolved_refs = [
-                (resolved.data, resolved.mime_type)
-                for resolved in resolve_product_images(ref_paths)
-            ]
 
         concurrency = _resolve_max_concurrency(self._settings, max_concurrency)
 
@@ -654,7 +839,6 @@ class ProductImageWorkflow:
                     steps=steps,
                     prompt_agent=prompt_agent,
                     image_tool=image_tool,
-                    resolved_refs=resolved_refs,
                     llm=self._llm,
                     settings=self._settings,
                 )
@@ -711,7 +895,6 @@ class ProductImageWorkflow:
                     steps=steps,
                     prompt_agent=prompt_agent,
                     image_tool=image_tool,
-                    resolved_refs=resolved_refs,
                     llm=self._llm,
                     settings=self._settings,
                 )
@@ -735,7 +918,6 @@ class ProductImageWorkflow:
                         steps,
                         prompt_agent,
                         image_tool,
-                        resolved_refs,
                         self._llm,
                         self._settings,
                     ): task
