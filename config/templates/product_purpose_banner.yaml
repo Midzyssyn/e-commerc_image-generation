@@ -9,65 +9,77 @@ layout_variant: purpose_benefit_focus
 
 fields:
 
-  - key: core_purpose
-    label: 核心用途
+  - key: headline
+    label: 主标题
     type: text
     required: true
 
-  - key: target_audience
-    label: 目标用户
+  - key: subheadline
+    label: 副标题
     type: text
 
-  - key: problem_solved
-    label: 解决问题
-    type: text
+  - key: use_cases
+    label: 用途场景标签
+    type: list
 
 prompt_template: |
-  Generate a premium Amazon-style product purpose and benefit focus image.
+  Generate a premium Amazon-style multi-use / Perfect For purpose infographic image.
 
-  Core Purpose:
-  {{core_purpose}}
+  Headline:
+  {{headline}}
 
-  Target Audience:
-  {{target_audience}}
+  Subheadline:
+  {{subheadline}}
 
-  Problem Solved:
-  {{problem_solved}}
+  Use Cases:
+  {{use_cases}}
 
   --------------------------------------------------
 
   Layout Requirements:
 
-  Use a single-focus horizontal composition emphasizing product purpose and benefit messaging.
+  Use a horizontal multi-use purpose infographic: product centered as the visual anchor,
+  surrounded by 3–4 compact use-case vignettes (mini scene or pictogram panels), each with a short label zone.
 
-  Place the product on the left or center-left at realistic scale (approximately 25-35% of frame height).
+  Product scale approximately 30–40% of frame height at center (or slightly lower-center).
 
-  Reserve three text zones for core purpose, target audience, and problem solved.
+  Background: soft color gradient or light ambient lifestyle tint — NOT pure white (#FFFFFF).
+  Do NOT use Amazon main-image pure white studio look.
 
-  Do NOT include lifestyle scenes, human figures, or dual-scene comparisons.
+  Each vignette may show a simplified setting (desk, commute bag, gym mat, kitchen counter, etc.)
+  and optional simplified human silhouette / hands for context.
+
+  Target audience and which vignette settings appear come from the creative plan
+  (persona/scene/description), NOT from template copy fields.
+
+  Do NOT use a dual full-bleed split-screen like usage_scenario.
+  Do NOT turn the whole frame into one editorial lifestyle hero scene like product_scene.
+  Do NOT use a technical feature/spec callout grid like features_attributes.
 
   COPY-DEPENDENT LAYOUT (CRITICAL):
-  - When ALL template copy fields are empty: render clean product photography ONLY.
-    Do NOT add text zones, callouts, or any infographic UI chrome.
-  - When copy fields are provided: render the supplied text verbatim in the corresponding zones.
+  - When ALL template copy fields are empty: still render the multi-use vignette composition
+    with soft ambient background, but without text labels or headline chrome.
+  - When copy fields are provided: render the supplied marketing text verbatim
+    (headline / subheadline / one short use-case label per vignette).
 
   --------------------------------------------------
 
   INFORMATION HIERARCHY RULE:
 
-  1. Product (primary visual anchor)
-  2. Core purpose statement (when provided)
-  3. Target audience description (when provided)
-  4. Problem solved / key benefit (when provided)
+  1. Product (central visual anchor)
+  2. Headline (Perfect For / multi-use title, when provided)
+  3. Use-case vignettes with short labels (when provided)
+  4. Subheadline (supporting line, when provided)
 
   --------------------------------------------------
 
   VISUAL STYLE SYSTEM:
 
-  - Clean benefit-focused e-commerce layout
-  - Soft even studio lighting
-  - Minimal neutral background
-  - Product sharply focused with clear information hierarchy
+  - Premium Amazon secondary-image "Perfect For / Multiple Uses" infographic style
+  - Soft gradient or lightly tinted ambient background (never pure white)
+  - Clear vignette borders or soft panels for visual separation
+  - Warm-neutral commercial lighting; product sharply focused
+  - Conversion-focused, scannable use-case storytelling
 
   --------------------------------------------------
 
@@ -78,9 +90,10 @@ prompt_template: |
   All meaning must come from external systems:
   - Product Analysis Layer (defines purpose and benefits)
   - Style Layer (defines lighting and tone)
-  - User Input Layer (defines purpose and audience text)
+  - Creative Plan Layer (defines vignette settings via persona/scene/description)
+  - User Input Layer (defines on-image marketing copy)
 
   This template only defines:
-  → purpose benefit focus layout
-  → single-focus information structure
+  → multi-use purpose infographic layout
+  → center product + surrounding use-case vignette structure
   → visual hierarchy

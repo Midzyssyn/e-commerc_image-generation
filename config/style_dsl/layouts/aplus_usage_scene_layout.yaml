@@ -19,7 +19,7 @@ prompt_fragment: |
 
   Lifestyle environment with product in authentic use; person or environment as scale reference (12–20% product height).
 
-  Optional headline zone top; scene highlights as side or bottom strip when copy provided.
+  Scene environment and actions come from the creative plan; optional headline zone top; scene highlights as side or bottom strip when marketing copy provided.
 
   When ALL copy fields are empty: lifestyle scene photography ONLY without text.
 
@@ -32,7 +32,7 @@ prompt_fragment_zh: |
 
   真实使用环境 lifestyle 构图；人物或环境作比例参照（产品约占 12–20%）。
 
-  全部 copy 为空时仅场景摄影，无文字。
+  场景与动作由左侧创意规划负责；右侧仅为营销主标题与场景亮点短文案；全部 copy 为空时仅场景摄影，无文字。
 
   ON-IMAGE 文案策略（关键）：
   - 仅当用户通过模板表单提供了确切字符串时，才渲染画面上的文字。

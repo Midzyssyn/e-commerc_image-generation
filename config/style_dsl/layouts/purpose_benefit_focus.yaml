@@ -1,7 +1,7 @@
 asset_id: purpose_benefit_focus
 asset_type: layout
-display_name: 用途收益焦点
-version: '1.0'
+display_name: 多用途场景信息图
+version: '1.1'
 source: builtin
 image_types:
 - product_purpose
@@ -9,37 +9,51 @@ layout_variant: purpose_benefit_focus
 tags:
 - product_purpose
 - purpose_benefit_focus
+- multi_use
 reference_images: []
 rules:
   layout_variant: purpose_benefit_focus
 prompt_fragment: 'Layout Requirements:
 
 
-  Use a single-focus horizontal composition emphasizing product purpose and benefit messaging.
+  Use a horizontal multi-use / Perfect For purpose infographic.
 
 
-  Place the product on the left or center-left at realistic scale (approximately 25-35% of frame height).
+  Place the product at center (or slightly lower-center) at realistic scale (approximately 30-40% of frame height).
 
 
-  Reserve three optional text zones on the right or upper area for:
-
-  - core purpose statement
-
-  - target audience description
-
-  - problem solved / key benefit
+  Surround the product with 3–4 compact use-case vignettes (mini scene panels or pictogram zones),
+  evenly balanced left/right/top/bottom or in corner arcs.
 
 
-  Do NOT include lifestyle scenes, human figures, or dual-scene comparisons.
+  Background: soft color gradient or light ambient tint — NEVER pure white (#FFFFFF) studio.
 
 
-  Keep background clean and minimal to prioritize informational clarity.
+  Each vignette may include simplified environment cues and optional human silhouette/hands.
 
 
-  Do NOT render purpose, audience, or benefit text unless provided via user template form inputs.
+  Reserve optional text zones for:
+
+  - top headline (Perfect For / multi-use title)
+
+  - optional subheadline
+
+  - one short use-case label per vignette
 
 
-  When ALL copy fields are empty: render clean product photography ONLY without text zones or UI chrome.
+  Do NOT use dual full-bleed split-screen (that is usage_scenario).
+
+
+  Do NOT fill the entire frame with one editorial lifestyle hero scene (that is product_scene).
+
+
+  Do NOT use a technical feature/spec callout grid (that is features_attributes).
+
+
+  Do NOT render marketing text unless provided via user template form inputs.
+
+
+  When ALL copy fields are empty: still render the multi-use vignette composition without text chrome.
 
 
   ON-IMAGE TEXT POLICY (CRITICAL):
@@ -54,20 +68,31 @@ prompt_fragment: 'Layout Requirements:
   VISUAL STYLE SYSTEM:
 
 
-  - Clean benefit-focused e-commerce layout
+  - Premium Amazon secondary-image Perfect For / Multiple Uses infographic
 
-  - Soft even studio lighting
+  - Soft gradient or lightly tinted ambient background
 
-  - Minimal neutral background
+  - Clear vignette panel separation
 
-  - Product sharply focused with clear information hierarchy'
+  - Warm-neutral commercial lighting
+
+  - Product sharply focused at center'
 prompt_fragment_zh: '布局要求：
 
 
-  横版单焦点用途收益构图，产品在左或中左（约占画面高度 25–35%），右侧或上方保留三个可选文案区：核心用途、目标用户、解决问题/核心收益。
+  横版「Perfect For / 多用途」信息图：产品居中（约占画面高度 30–40%），周边均匀布置 3–4 个轻量用途 vignette（小景或图标面板）。
 
 
-  不含 lifestyle 场景、人物或双场景对比；全部 copy 为空时仅渲染干净产品摄影。
+  背景为柔色渐变或浅场景氛围底，禁止纯白（#FFFFFF）棚拍主图风格。
+
+
+  各 vignette 可含简化环境与示意人物/手部；可选文案区：顶部主标题、副标题、每 vignette 一个短用途标签。
+
+
+  禁止做成运用场景式左右双分屏全幅实拍；禁止整幅单一 lifestyle 大场景；禁止功能参数 callout 信息图。
+
+
+  全部 copy 为空时仍渲染多用途 vignette 构图，但不加文字 chrome。
 
 
   ON-IMAGE 文案策略（关键）：

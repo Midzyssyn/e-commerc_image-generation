@@ -12,9 +12,6 @@ fields:
     label: 主标题
     type: text
     required: true
-  - key: scene_description
-    label: 场景描述
-    type: text
   - key: scene_highlights
     label: 场景亮点
     type: list
@@ -24,9 +21,6 @@ prompt_template: |
 
   Headline:
   {{headline}}
-
-  Scene Description:
-  {{scene_description}}
 
   Scene Highlights:
   {{scene_highlights}}
@@ -39,9 +33,11 @@ prompt_template: |
 
   Person or environment as scale reference; aspirational real-world context.
 
+  Scene environment, user actions, and atmosphere come from the creative plan (persona/scene/description), NOT from template copy fields.
+
   COPY-DEPENDENT LAYOUT (CRITICAL):
   - When ALL copy fields are empty: render lifestyle scene photography ONLY without text overlays.
-  - When copy provided: render supplied text in headline and highlight zones.
+  - When copy provided: render supplied marketing headline and highlight short-copy in text zones.
 
   ON-IMAGE TEXT POLICY (CRITICAL):
   - Render on-image text ONLY when exact strings are provided via template form inputs.

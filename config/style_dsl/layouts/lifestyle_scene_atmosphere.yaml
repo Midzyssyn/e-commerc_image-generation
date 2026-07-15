@@ -30,7 +30,7 @@ prompt_fragment: 'Layout Requirements:
   Do NOT use split-screen comparison layouts; use a unified single-scene composition.
 
 
-  Reserve optional empty zones for scene description, atmosphere notes, and emotional selling points.
+  Scene description and atmosphere come from the creative plan; reserve optional text zones only for marketing headline and emotional selling points.
 
 
   Do NOT render on-image text unless provided via user template form inputs.
@@ -63,7 +63,7 @@ prompt_fragment_zh: '布局要求：
   编辑风生活方式单场景构图，强调氛围、情绪与人物存在感；产品约占画面高度 10–18%，置于丰富 lifestyle 环境中。
 
 
-  不使用分屏对比；为场景描述、氛围说明、情感卖点保留可选空白文案区；无用户文案时不渲染任何画面文字。
+  不使用分屏对比；场景与氛围由左侧创意规划负责；仅为营销主标题与情感卖点保留可选文案区；无用户文案时不渲染任何画面文字。
 
 
   ON-IMAGE 文案策略（关键）：

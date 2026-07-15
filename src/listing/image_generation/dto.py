@@ -26,7 +26,7 @@ LAYOUT_VARIANT_LABELS: Dict[str, str] = {
     "feature_attribute_infographic": "功能属性信息图",
     "material_closeup_breakdown": "材质特写拆解",
     "step_by_step_instruction": "分步操作说明",
-    "purpose_benefit_focus": "用途收益焦点",
+    "purpose_benefit_focus": "多用途场景信息图",
     "lifestyle_scene_atmosphere": "生活方式场景氛围",
     "aplus_brand_story_layout": "A+ 品牌故事横版",
     "aplus_selling_points_layout": "A+ 卖点信息图横版",
@@ -309,6 +309,7 @@ class TemplateField:
     type: str = "text"
     required: bool = False
     options: List[str] = field(default_factory=list)
+    on_image: bool = True
 
     def to_dict(self) -> Dict[str, Any]:
         return {
@@ -317,6 +318,7 @@ class TemplateField:
             "type": self.type,
             "required": self.required,
             "options": list(self.options),
+            "on_image": bool(self.on_image),
         }
 
 

@@ -38,11 +38,17 @@ def _field_has_value(value: Any) -> bool:
     return bool(str(value).strip())
 
 
+def _on_image_fields(fields: List[TemplateField]) -> List[TemplateField]:
+    """Return fields intended for on-image marketing copy rendering."""
+    return [field for field in fields if field.on_image]
+
+
 def has_user_copy(template_inputs: Dict[str, Any], fields: List[TemplateField]) -> bool:
-    """Return True when at least one template field has non-empty user copy."""
-    if not fields:
+    """Return True when at least one on-image template field has non-empty user copy."""
+    copy_fields = _on_image_fields(fields)
+    if not copy_fields:
         return False
-    for field in fields:
+    for field in copy_fields:
         if _field_has_value(template_inputs.get(field.key)):
             return True
     return False
@@ -88,12 +94,13 @@ def format_user_copy_section(
     *,
     on_image_copy_language: str = "",
 ) -> str:
-    """Build mandatory ON-IMAGE TEXT block from non-empty user template_inputs."""
-    if not fields:
+    """Build mandatory ON-IMAGE TEXT block from non-empty on-image template_inputs."""
+    copy_fields = _on_image_fields(fields)
+    if not copy_fields:
         return ""
 
     lines: List[str] = []
-    for field in fields:
+    for field in copy_fields:
         formatted = _format_field_value(template_inputs.get(field.key))
         if formatted:
             lines.append(f"- {field.label}: {formatted}")
@@ -114,8 +121,10 @@ def build_copy_section(
     on_image_copy_language: str = "",
 ) -> str:
     """Return positive copy block when user provided copy, else prohibition block."""
-    if not fields:
-        return ""
+    copy_fields = _on_image_fields(fields)
+    if not copy_fields:
+        # No on-image fields (e.g. white_bg): always prohibit invented text.
+        return format_no_copy_section()
     if has_user_copy(template_inputs, fields):
         return format_user_copy_section(
             template_inputs,
@@ -129,7 +138,7 @@ def _copy_already_present(prompt: str, template_inputs: Dict[str, Any], fields: 
     normalized = (prompt or "").lower()
     if NO_COPY_MARKER.lower() in normalized:
         return True
-    for field in fields:
+    for field in _on_image_fields(fields):
         raw = template_inputs.get(field.key)
         if raw is None:
             continue
@@ -181,8 +190,8 @@ def append_copy_rule_to_prompt(
     on_image_copy_language: str = "",
 ) -> str:
     """Append copy or no-copy block at end of final prompt before image generation."""
-    if not fields:
-        return (prompt or "").strip()
+    # Always emit a rule when fields are empty (no on-image slots) or when
+    # on_image fields exist — both paths go through build_copy_section.
     block = build_copy_section(
         template_inputs,
         fields,

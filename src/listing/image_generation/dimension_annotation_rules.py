@@ -140,7 +140,6 @@ def dimension_annotation_lock_prompt(template_inputs: Optional[Dict[str, Any]]) 
         return ""
 
     unit = _normalize_label_text(str(inputs.get("unit") or ""))
-    reference_object = _normalize_label_text(str(inputs.get("reference_object") or ""))
     labels_embed_units = all(_label_has_embedded_unit(item.text) for item in labels)
 
     lines: List[str] = [
@@ -167,16 +166,11 @@ def dimension_annotation_lock_prompt(template_inputs: Optional[Dict[str, Any]]) 
             "Do NOT render the unit field as additional duplicate text."
         )
 
-    if reference_object:
-        lines.append(
-            f'- Reference object "{reference_object}" renders as a visual scale prop in a corner '
-            "zone only; do NOT repeat it as a measurement label or duplicate dimension text."
-        )
-
     lines.extend(
         [
-            "- No other on-image text beyond the labels above, optional single unit legend, "
-            "and the reference object depiction.",
+            "- No other on-image text beyond the labels above and optional single unit legend.",
+            "- Optional scale props (hand/coin/ruler) may appear only if the creative plan "
+            "description requests them; do NOT invent measurement text for props.",
         ]
     )
     return "\n".join(lines)

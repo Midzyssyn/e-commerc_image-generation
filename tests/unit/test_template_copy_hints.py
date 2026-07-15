@@ -64,9 +64,6 @@ class TestTemplateCopyHints:
 
     def test_is_zh_hint_eligible_field_by_type(self) -> None:
         assert is_zh_hint_eligible_field(TemplateField(key="headline", label="主标题", type="text"))
-        assert is_zh_hint_eligible_field(
-            TemplateField(key="shooting_angle", label="拍摄角度", type="text")
-        )
         assert is_zh_hint_eligible_field(TemplateField(key="unit", label="单位", type="text"))
         assert is_zh_hint_eligible_field(
             TemplateField(key="holiday", label="节日", type="select", options=["A"])
@@ -159,31 +156,20 @@ class TestTemplateCopyHints:
         hints = extract_zh_hints_map(raw, [slot], inputs_map)
         assert len(hints["features_attributes"]) == 3
 
-    def test_extract_zh_hints_map_white_bg_technical_fields(self) -> None:
+    def test_extract_zh_hints_map_white_bg_has_no_fields(self) -> None:
         slot = _white_bg_slot()
-        inputs_map = {
-            "white_bg": {
-                "shooting_angle": "45-degree front view",
-                "shadow_style": "Subtle contact shadow",
-            }
-        }
-        raw = {
-            "white_bg": {
-                "shooting_angle": "正面45度视角",
-                "shadow_style": "轻微接触阴影",
-            }
-        }
+        assert slot.fields == []
+        inputs_map = {"white_bg": {}}
+        raw = {"white_bg": {"shooting_angle": "正面45度视角"}}
         hints = extract_zh_hints_map(raw, [slot], inputs_map)
-        assert hints["white_bg"]["shooting_angle"] == "正面45度视角"
-        assert hints["white_bg"]["shadow_style"] == "轻微接触阴影"
+        assert hints.get("white_bg", {}) == {}
 
-    def test_extract_zh_hints_map_dimensions_unit_and_reference(self) -> None:
+    def test_extract_zh_hints_map_dimensions_unit(self) -> None:
         slot = _dimensions_slot()
         inputs_map = {
             "product_dimensions": {
                 "dimension_labels": ["Height 8 in", "Diameter 3 in"],
                 "unit": "inches",
-                "reference_object": "Smartphone for scale",
             }
         }
         raw = {
@@ -195,7 +181,7 @@ class TestTemplateCopyHints:
         }
         hints = extract_zh_hints_map(raw, [slot], inputs_map)
         assert hints["product_dimensions"]["unit"] == "英寸"
-        assert hints["product_dimensions"]["reference_object"] == "手机参照物"
+        assert "reference_object" not in hints["product_dimensions"]
 
     def test_extract_zh_hints_map_aplus_selling_points(self) -> None:
         slot = _aplus_selling_points_slot()

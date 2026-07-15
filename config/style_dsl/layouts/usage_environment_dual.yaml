@@ -33,7 +33,7 @@ prompt_fragment: 'Layout Requirements:
   RIGHT SCENE: alternative usage environment with a different but related user action.
 
 
-  Reserve optional empty label zones for scenario title, user action, and environment details.
+  Scene environment and actions come from the creative plan; reserve optional text zones only for marketing headline and short scene labels.
 
 
   Do NOT render on-image text unless provided via user template form inputs.
@@ -64,7 +64,7 @@ prompt_fragment_zh: '布局要求：
   横版左右分屏，展示同一产品在两种不同运用环境中的使用方式，强调「人在做什么」和「在哪里用」。
 
 
-  左右环境风格一致，产品比例约 10–18%；为场景标题、用户动作、环境细节保留可选空白标签区。
+  左右环境风格一致，产品比例约 10–18%；场景与动作由左侧创意规划负责；仅为营销主标题与短卖点标签保留可选文案区。
 
 
   无用户表单输入时不渲染任何画面文字。

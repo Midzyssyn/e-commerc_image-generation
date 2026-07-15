@@ -9,27 +9,20 @@ layout_variant: lifestyle_scene_atmosphere
 
 fields:
 
-  - key: scene_description
-    label: 场景描述
-    type: text
-    required: true
-
-  - key: atmosphere
-    label: 人物氛围
+  - key: headline
+    label: 主标题
     type: text
 
   - key: emotional_selling_points
     label: 情感卖点
     type: list
+    required: true
 
 prompt_template: |
   Generate a premium Amazon-style lifestyle product scene image.
 
-  Scene Description:
-  {{scene_description}}
-
-  Atmosphere:
-  {{atmosphere}}
+  Headline:
+  {{headline}}
 
   Emotional Selling Points:
   {{emotional_selling_points}}
@@ -48,10 +41,12 @@ prompt_template: |
 
   Do NOT use split-screen comparison layouts.
 
+  Scene description, atmosphere, and casting come from the creative plan (persona/scene/description), NOT from template copy fields.
+
   COPY-DEPENDENT LAYOUT (CRITICAL):
   - When ALL template copy fields are empty: render clean lifestyle scene photography ONLY.
     Do NOT add text overlays, callouts, or any infographic UI chrome.
-  - When copy fields are provided: render the supplied text verbatim where applicable.
+  - When copy fields are provided: render the supplied marketing headline and selling points verbatim.
 
   --------------------------------------------------
 
@@ -79,9 +74,9 @@ prompt_template: |
 
   All meaning must come from external systems:
   - Product Analysis Layer (defines product placement)
-  - Scene Generator (defines environment and atmosphere)
+  - Creative Plan Layer (defines environment and atmosphere via scene/description)
   - Style Layer (defines lighting and tone)
-  - User Input Layer (defines scene and emotional text)
+  - User Input Layer (defines on-image marketing copy)
 
   This template only defines:
   → lifestyle scene atmosphere layout

@@ -31,7 +31,7 @@ class TestImageGenSession:
     def test_mget_falls_back_to_legacy_unscoped_key(self) -> None:
         session = {
             "template_copy_zh_hints_map": {
-                "white_bg": {"shooting_angle": "正面45度视角"},
+                "features_attributes": {"headline": "为日常表现而生"},
             },
             "pimg_generation_mode": "main_image",
         }
@@ -41,4 +41,4 @@ class TestImageGenSession:
         ):
             hints = mget("template_copy_zh_hints_map") or {}
 
-        assert hints["white_bg"]["shooting_angle"] == "正面45度视角"
+        assert hints["features_attributes"]["headline"] == "为日常表现而生"

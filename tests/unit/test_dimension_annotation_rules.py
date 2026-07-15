@@ -57,7 +57,6 @@ class TestDimensionLockPrompt(unittest.TestCase):
                     "Capacity: 16 oz",
                 ],
                 "unit": "inches",
-                "reference_object": "Smartphone for scale",
             }
         )
         self.assertIn(DIMENSION_LOCK_HEADER, block)
@@ -68,7 +67,7 @@ class TestDimensionLockPrompt(unittest.TestCase):
         self.assertIn("Do NOT swap axis placement", block)
         self.assertIn("Height: 8 in", block)
         self.assertIn("Width: 3 in", block)
-        self.assertIn("Smartphone for scale", block)
+        self.assertNotIn("Smartphone", block)
 
     def test_empty_dimension_labels_returns_empty(self) -> None:
         self.assertEqual(dimension_annotation_lock_prompt({"dimension_labels": []}), "")
@@ -122,7 +121,6 @@ class TestWorkflowPromptIntegration(unittest.TestCase):
         inputs = {
             "dimension_labels": ["Height: 8 in", "Width: 3 in"],
             "unit": "inches",
-            "reference_object": "Coin for scale",
         }
         ai_prompt = "CRITICAL PRODUCT FIDELITY: lock.\n\nSCENE & COMPOSITION: clean studio."
         with_copy = append_copy_rule_to_prompt(ai_prompt, inputs, template.fields)

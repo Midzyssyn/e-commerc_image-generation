@@ -27,7 +27,7 @@ class TestRenderLayoutBriefToEn(unittest.TestCase):
         brief_zh = composed.layout_reference_brief_zh
         result = render_layout_brief_to_en(brief_zh, layout_variant="purpose_benefit_focus")
         self.assertTrue(result.startswith("Layout Requirements"))
-        self.assertIn("single-focus horizontal", result)
+        self.assertIn("multi-use", result.lower())
         self.assertIn("TEXT READABILITY", result)
         self.assertTrue(result.startswith(asset.prompt_fragment.strip()))
 

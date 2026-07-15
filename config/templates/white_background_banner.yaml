@@ -7,24 +7,10 @@ image_types:
 
 layout_variant: pure_white_studio
 
-fields:
-
-  - key: shooting_angle
-    label: 拍摄角度
-    type: text
-
-  - key: shadow_style
-    label: 阴影风格
-    type: text
+fields: []
 
 prompt_template: |
   Generate an Amazon pure white background main product image.
-
-  Shooting Angle:
-  {{shooting_angle}}
-
-  Shadow Style:
-  {{shadow_style}}
 
   Layout Requirements:
 
@@ -37,9 +23,10 @@ prompt_template: |
   Allow only a subtle natural contact shadow beneath the product for grounding.
 
   COPY-DEPENDENT LAYOUT (CRITICAL):
-  - When ALL template copy fields are empty: render clean product photography ONLY on pure white.
-    Do NOT add callouts, labels, props, or any infographic UI chrome.
-  - When copy fields are provided: apply the specified angle or shadow style as described.
+  - This template has NO on-image marketing copy fields.
+  - Render clean product photography ONLY on pure white.
+  - Do NOT add callouts, labels, props, or any infographic UI chrome.
+  - Do NOT render any letters, words, numbers, or gibberish anywhere in the image.
 
   Visual Style:
 
@@ -58,7 +45,7 @@ prompt_template: |
   All meaning must come from external systems:
   - Product Analysis Layer (defines product appearance)
   - Style Layer (defines lighting and tone)
-  - User Input Layer (defines angle and shadow preferences)
+  - Creative Plan Layer (defines angle and presentation via persona/scene/description)
 
   This template only defines:
   → pure white studio layout

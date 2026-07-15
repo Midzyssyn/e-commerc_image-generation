@@ -48,7 +48,7 @@ _IMAGE_TYPE_SCALE_HINTS: Dict[str, str] = {
     "features_attributes": "中心 C 位约 35–45%，功能属性信息图",
     "product_material": "中心 + macro 材质标注",
     "operation_steps": "左侧就绪态约 25–35%，分步操作流程",
-    "product_purpose": "25–35%，极简背景，无 lifestyle 场景",
+    "product_purpose": "30–40% 居中，周边 3–4 个用途 vignette，柔色氛围底（禁止纯白）",
     "product_scene": "10–18%，氛围 lifestyle，人物作比例锚",
     "aplus_brand_story": "20–35%，横版品牌叙事横幅，产品作视觉锚点",
     "aplus_selling_points": "20–32%，横版信息图，核心卖点 callout 网格",
@@ -65,7 +65,7 @@ _IMAGE_TYPE_CREATIVE_FOCUS: Dict[str, str] = {
     "features_attributes": "突出功能点与参数的信息图构图",
     "product_material": "突出材质纹理与工艺特写",
     "operation_steps": "突出分步操作/使用流程，非组装零件清单",
-    "product_purpose": "人物写「无」，背景极简，突出用途与收益",
+    "product_purpose": "Perfect For 多用途信息图；vignette 内可示意人物，勿做成双分屏运用场景或整幅 lifestyle 大场景",
     "product_scene": "人物/氛围必填，区别于 usage_scenario 的功能演示",
     "aplus_brand_story": "品牌理念与产品起源叙事，情感连接，非硬销",
     "aplus_selling_points": "3–5 个核心卖点信息图，突出差异化价值",
@@ -99,7 +99,8 @@ def _build_image_type_rules(generation_mode: str | None = None) -> str:
     else:
         lines.append(
             "对 usage_scenario、product_scene 须指定人物或环境作为比例参照；"
-            "product_purpose、white_bg 人物写「无」。"
+            "product_purpose 用周边用途 vignette（可示意人物），勿写成双分屏或纯白底；"
+            "white_bg 人物写「无」。"
         )
     return "\n".join(lines)
 

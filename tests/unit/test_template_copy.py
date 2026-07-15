@@ -28,6 +28,14 @@ class TestHasUserCopy:
         ]
         assert has_user_copy({"headline": "", "key_benefit": ""}, fields) is False
 
+    def test_ignores_non_on_image_fields(self) -> None:
+        fields = [
+            TemplateField(key="shooting_angle", label="拍摄角度", type="text", on_image=False),
+            TemplateField(key="headline", label="Headline", type="text", on_image=True),
+        ]
+        assert has_user_copy({"shooting_angle": "Front 15°", "headline": ""}, fields) is False
+        assert has_user_copy({"shooting_angle": "Front 15°", "headline": "Stay Warm"}, fields) is True
+
 
 class TestBuildCopySection:
     def test_returns_prohibition_when_empty(self) -> None:
@@ -41,6 +49,23 @@ class TestBuildCopySection:
         block = build_copy_section({"headline": "Stay Warm"}, fields)
         assert '"Stay Warm"' in block
         assert NO_COPY_MARKER not in block
+
+    def test_empty_fields_returns_prohibition(self) -> None:
+        block = build_copy_section({}, [])
+        assert NO_COPY_MARKER in block
+
+    def test_excludes_non_on_image_fields_from_block(self) -> None:
+        fields = [
+            TemplateField(key="shooting_angle", label="拍摄角度", type="text", on_image=False),
+            TemplateField(key="headline", label="主标题", type="text", on_image=True),
+        ]
+        block = build_copy_section(
+            {"shooting_angle": "Front 15°", "headline": "Stay Warm"},
+            fields,
+        )
+        assert "Stay Warm" in block
+        assert "拍摄角度" not in block
+        assert "Front 15°" not in block
 
 
 class TestFormatNoCopySection:
@@ -127,6 +152,25 @@ class TestAppendCopyRuleToPrompt:
             fields,
         )
         assert "Premium Quality" in result
+
+    def test_empty_fields_appends_no_copy_block(self) -> None:
+        result = append_copy_rule_to_prompt("Base prompt.", {}, [])
+        assert NO_COPY_MARKER in result
+        assert "Base prompt." in result
+
+    def test_non_on_image_values_do_not_enter_on_image_block(self) -> None:
+        fields = [
+            TemplateField(key="target_audience", label="目标用户", type="text", on_image=False),
+            TemplateField(key="headline", label="主标题", type="text", on_image=True),
+        ]
+        result = append_copy_rule_to_prompt(
+            "Base prompt.",
+            {"target_audience": "Busy parents", "headline": "All-day comfort"},
+            fields,
+        )
+        assert "All-day comfort" in result
+        assert "目标用户" not in result
+        assert "Busy parents" not in result
 
     def test_appends_language_lock_when_language_provided(self) -> None:
         fields = [TemplateField(key="headline", label="Headline", type="text")]

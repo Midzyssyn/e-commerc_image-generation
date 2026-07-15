@@ -24,6 +24,17 @@ white_bg:
   scene_hint: "pure white #FFFFFF studio background, no lifestyle props or human figures"
   scale_anchors: []
 
+product_purpose:
+  frame_height_min: 30
+  frame_height_max: 40
+  scene_hint: "multi-use Perfect For infographic; center product with 3-4 compact use-case vignettes; soft tinted background, never pure white"
+  scale_anchors:
+    - desk surface
+    - travel bag
+    - gym mat
+    - kitchen counter
+    - human silhouette
+
 aplus_brand_story:
   frame_height_min: 20
   frame_height_max: 35

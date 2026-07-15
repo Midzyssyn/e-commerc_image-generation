@@ -30,11 +30,15 @@ class TestProductScale:
         assert preset.frame_height_max == 18
         assert preset.scale_anchors
 
-    def test_get_scale_preset_product_scene(self) -> None:
-        preset = get_scale_preset("product_scene")
+    def test_get_scale_preset_product_purpose(self) -> None:
+        preset = get_scale_preset("product_purpose")
         assert preset is not None
-        assert preset.frame_height_min == 10
-        assert preset.frame_height_max == 18
+        assert preset.frame_height_min == 30
+        assert preset.frame_height_max == 40
+        assert preset.scale_anchors
+        assert "pure white" not in (preset.scene_hint or "").lower() or "never pure white" in (
+            preset.scene_hint or ""
+        ).lower()
 
     def test_get_scale_preset_unknown_returns_none(self) -> None:
         assert get_scale_preset("product_material") is None

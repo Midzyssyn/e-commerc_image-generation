@@ -32,19 +32,19 @@ logger = logging.getLogger(__name__)
 PROMPT_PATH = "config/prompts/template_form_fill.txt"
 
 _TEMPLATE_COPY_FILL_HINTS: Dict[str, str] = {
-    "white_bg": "仅填技术说明（拍摄角度、阴影风格），简短技术短语即可，无需营销文案",
-    "product_dimensions": "全部填满：尺寸标注 list（≥2 项，每项须带轴向前缀如 Height/Width/直径/高度 + 数值 + 单位）、单位、参照物",
-    "usage_scenario": "全部填满：使用场景、用户动作、环境细节 list（≥2 项）",
+    "white_bg": "无需填充（无图上文案字段）；输出可省略或给空对象",
+    "product_dimensions": "全部填满：尺寸标注 list（≥2 项，每项须带轴向前缀如 Height/Width/直径/高度 + 数值 + 单位）、单位；勿填参照物",
+    "usage_scenario": "全部填满：主标题 + 场景卖点标签 list（≥2 项短营销标签）；勿填拍摄角度/使用场景指导/用户动作",
     "features_attributes": "全部填满：主标题 + 功能点 list + 属性参数 list（各 ≥2 项）",
     "product_material": "全部填满：材质名称、纹理焦点、工艺细节 list（≥2 项）、底部总结文案",
     "operation_steps": "全部填满：步骤标题、操作步骤 list（3–4 步）、注意事项",
-    "product_purpose": "全部填满：核心用途、目标用户、解决问题",
-    "product_scene": "全部填满：场景描述、人物氛围、情感卖点 list（≥2 项）",
-    "aplus_brand_story": "全部填满：品牌名称、品牌理念、创立故事、情感连接点",
+    "product_purpose": "全部填满：主标题 + 副标题 + 用途场景标签 list（3–4 项短标签，对应各 vignette）；勿填目标用户元数据",
+    "product_scene": "全部填满：主标题 + 情感卖点 list（≥2 项）；勿填场景描述/人物氛围元数据",
+    "aplus_brand_story": "全部填满：主标题、品牌标语、品牌故事要点 list（≥2 项）",
     "aplus_selling_points": "全部填满：主标题 + 核心卖点 list（3–5 项）+ 副标题",
     "aplus_product_details": "全部填满：细节标题 + 工艺/材质/部件 list（≥3 项）",
     "aplus_advantage_comparison": "全部填满：对比标题 + 本品优势 list + 竞品劣势 list（各 ≥2 项）",
-    "aplus_usage_scene": "全部填满：场景描述、用户动作、环境细节 list（≥2 项）",
+    "aplus_usage_scene": "全部填满：主标题 + 场景亮点 list（≥2 项短卖点）；勿填场景描述/用户动作元数据",
     "aplus_operation_steps": "全部填满：步骤标题、操作步骤 list（3–4 步）、注意事项",
 }
 
@@ -62,7 +62,9 @@ def _build_template_copy_rules(
     lines = [
         "",
         "运行时模板文案规则（CRITICAL）：",
-        "非 white_bg 槽位：每个 text/list 字段都必须有实质内容，不得留空。",
+        "所有字段值必须是可印在图上的营销短文案，禁止填写拍摄角度/使用场景指导/目标用户等创意元数据。",
+        "有文案字段的槽位：每个 text/list 字段都必须有实质内容，不得留空。",
+        "fields 为空的槽位（如 white_bg）：无需填充。",
         "list 类型至少 2 项；信息图类建议 3–4 项。",
         "template_inputs_zh：slots 内每个 text/list/select 字段，凡 template_inputs 非空，须有对应 field_key 的中文忠实对照。",
         "",
@@ -90,7 +92,7 @@ def _warn_empty_copy_fields(
     warnings: List[str],
 ) -> None:
     for slot in slot_contexts:
-        if slot.skipped or slot.image_type == "white_bg":
+        if slot.skipped or slot.image_type == "white_bg" or not slot.fields:
             continue
         slot_inputs = inputs_map.get(slot.image_type)
         if not isinstance(slot_inputs, dict):
@@ -201,6 +203,7 @@ class TemplateFormFillTool:
                             "type": f.type,
                             "required": f.required,
                             "options": list(f.options),
+                            "on_image": bool(f.on_image),
                         }
                         for f in slot.fields
                     ],

@@ -18,10 +18,6 @@ fields:
     label: 单位
     type: text
 
-  - key: reference_object
-    label: 参照物
-    type: text
-
 prompt_template: |
   Generate a premium Amazon-style product dimension annotation image.
 
@@ -30,9 +26,6 @@ prompt_template: |
 
   Unit:
   {{unit}}
-
-  Reference Object:
-  {{reference_object}}
 
   --------------------------------------------------
 
@@ -43,6 +36,8 @@ prompt_template: |
   Place the product in the center as the scale anchor, occupying approximately 40-55% of frame height.
 
   Add dimension annotation lines (horizontal and vertical) with arrow endpoints pointing to product edges.
+
+  Any scale reference object (hand, coin, ruler) must come from the creative plan description, NOT from template copy fields.
 
   COPY-DEPENDENT LAYOUT (CRITICAL):
   - When ALL template copy fields are empty: render clean product photography ONLY.
@@ -64,9 +59,6 @@ prompt_template: |
   - Height/vertical labels on vertical lines only; Width/Depth/Length on horizontal lines only
   - Each label exactly once; no axis swap, duplicate numbers, or extra headlines
 
-  3. REFERENCE OBJECT ZONE
-  When reference_object is provided, include the specified reference for scale comparison.
-
   --------------------------------------------------
 
   VISUAL STYLE SYSTEM:
@@ -85,6 +77,7 @@ prompt_template: |
   All meaning must come from external systems:
   - Product Analysis Layer (defines product shape and proportions)
   - Style Layer (defines lighting and tone)
+  - Creative Plan Layer (defines optional scale props via description)
   - User Input Layer (defines dimension values and units)
 
   This template only defines:

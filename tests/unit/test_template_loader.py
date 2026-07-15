@@ -65,13 +65,11 @@ class TestTemplateLoader:
         rendered = render_prompt_template(
             template,
             {
-                "scene_description": "Warm family living room",
-                "atmosphere": "Cozy evening light",
+                "headline": "Morning Made Better",
                 "emotional_selling_points": ["Love", "Gratitude"],
             },
         )
-        assert "Warm family living room" in rendered
-        assert "Cozy evening light" in rendered
+        assert "Morning Made Better" in rendered
         assert "- Love" in rendered
         assert "Layout Requirements" in rendered
 
@@ -86,66 +84,73 @@ class TestTemplateLoader:
             get_template("nonexistent_template_xyz")
 
     def test_strip_layout_section_removes_layout_block(self) -> None:
-        template = get_template("white_background_banner")
+        template = get_template("usage_scenario_banner")
         rendered = render_prompt_template(
             template,
-            {"shooting_angle": "Front 15°", "shadow_style": "Soft contact"},
+            {"headline": "Ready for Every Moment", "scene_labels": ["Commute", "Desk"]},
         )
         stripped = strip_layout_section(rendered)
-        assert "Front 15°" in stripped
+        assert "Ready for Every Moment" in stripped
         assert "Layout Requirements" not in stripped
 
     def test_strip_empty_copy_headers_removes_blank_sections(self) -> None:
-        template = get_template("white_background_banner")
+        template = get_template("usage_scenario_banner")
         rendered = render_prompt_template(
             template,
-            {"shooting_angle": "", "shadow_style": ""},
+            {"headline": "", "scene_labels": []},
         )
         stripped = strip_empty_copy_headers(rendered)
-        assert "Shooting Angle:" not in stripped
-        assert "Shadow Style:" not in stripped
+        assert "Headline:" not in stripped
+        assert "Scene Labels:" not in stripped
         assert "Layout Requirements" in stripped
 
     def test_strip_empty_copy_headers_keeps_filled_sections(self) -> None:
-        template = get_template("white_background_banner")
+        template = get_template("usage_scenario_banner")
         rendered = render_prompt_template(
             template,
-            {"shooting_angle": "Front view", "shadow_style": ""},
+            {"headline": "Ready for Every Moment", "scene_labels": []},
         )
         stripped = strip_empty_copy_headers(rendered)
-        assert "Front view" in stripped
-        assert "Shadow Style:" not in stripped
+        assert "Ready for Every Moment" in stripped
+        assert "Scene Labels:" not in stripped
 
     def test_resolve_effective_layout_rules_uses_brief_when_present(self) -> None:
-        template = get_template("white_background_banner")
+        template = get_template("usage_scenario_banner")
         rendered = render_prompt_template(
             template,
-            {"shooting_angle": "Front", "shadow_style": "Soft"},
+            {"headline": "Ready", "scene_labels": ["A", "B"]},
         )
         brief = "Custom grid layout from reference image."
         rules, copy_context = resolve_effective_layout_rules(rendered, brief)
         assert rules == brief
         assert "Layout Requirements" not in copy_context
-        assert "Front" in copy_context
+        assert "Ready" in copy_context
 
     def test_resolve_effective_layout_rules_falls_back_to_template(self) -> None:
-        template = get_template("white_background_banner")
+        template = get_template("usage_scenario_banner")
         rendered = render_prompt_template(
             template,
-            {"shooting_angle": "Front", "shadow_style": "Soft"},
+            {"headline": "Ready", "scene_labels": ["A", "B"]},
         )
         rules, copy_context = resolve_effective_layout_rules(rendered, "")
         assert "Layout Requirements" in rules
         assert copy_context == strip_empty_copy_headers(rendered)
 
     def test_resolve_effective_layout_rules_strips_empty_headers(self) -> None:
-        template = get_template("white_background_banner")
+        template = get_template("usage_scenario_banner")
         rendered = render_prompt_template(
             template,
-            {"shooting_angle": "", "shadow_style": ""},
+            {"headline": "", "scene_labels": []},
         )
         _, copy_context = resolve_effective_layout_rules(rendered, "")
-        assert "Shooting Angle:" not in copy_context
+        assert "Headline:" not in copy_context
+
+    def test_white_bg_has_no_copy_fields(self) -> None:
+        template = get_template("white_background_banner")
+        assert template.fields == []
+        rendered = render_prompt_template(template, {})
+        assert "Shooting Angle" not in rendered
+        assert "Shadow Style" not in rendered
 
     def test_resolve_base_layout_rules_prefers_zh_brief(self) -> None:
         template = get_template("white_background_banner")

@@ -9,30 +9,23 @@ layout_variant: usage_environment_dual
 
 fields:
 
-  - key: scenario
-    label: 使用场景
+  - key: headline
+    label: 主标题
     type: text
     required: true
 
-  - key: user_action
-    label: 用户动作
-    type: text
-
-  - key: environment_details
-    label: 环境细节
+  - key: scene_labels
+    label: 场景卖点标签
     type: list
 
 prompt_template: |
   Generate a premium Amazon-style dual usage scenario image.
 
-  Scenario:
-  {{scenario}}
+  Headline:
+  {{headline}}
 
-  User Action:
-  {{user_action}}
-
-  Environment Details:
-  {{environment_details}}
+  Scene Labels:
+  {{scene_labels}}
 
   --------------------------------------------------
 
@@ -46,10 +39,12 @@ prompt_template: |
 
   The product on each side must appear at consistent realistic scale (approximately 12-22% of each half's frame height).
 
+  Scene environment, user actions, and atmosphere come from the creative plan (persona/scene/description), NOT from template copy fields.
+
   COPY-DEPENDENT LAYOUT (CRITICAL):
   - When ALL template copy fields are empty: render clean product/scene photography ONLY.
     Do NOT add labels, callouts, or any infographic UI chrome.
-  - When copy fields are provided: render the supplied text verbatim where applicable.
+  - When copy fields are provided: render the supplied marketing headline and short scene labels verbatim.
 
   --------------------------------------------------
 
@@ -87,9 +82,9 @@ prompt_template: |
 
   All meaning must come from external systems:
   - Product Analysis Layer (defines usage modes)
-  - Scene Generator (defines environment details)
+  - Creative Plan Layer (defines environment and actions via scene/description)
   - Style Layer (defines lighting and tone)
-  - User Input Layer (defines scenario text)
+  - User Input Layer (defines on-image marketing copy)
 
   This template only defines:
   → dual usage environment layout

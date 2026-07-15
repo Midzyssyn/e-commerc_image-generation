@@ -42,10 +42,7 @@ def _all_eight_slots() -> list[SlotFormContext]:
 
 
 def _white_bg_fill() -> dict[str, str]:
-    return {
-        "shooting_angle": "45-degree front three-quarter view",
-        "shadow_style": "Subtle natural contact shadow",
-    }
+    return {}
 
 
 def _non_white_bg_fill(image_type: str) -> dict:
@@ -53,12 +50,10 @@ def _non_white_bg_fill(image_type: str) -> dict:
         "product_dimensions": {
             "dimension_labels": ["Height 8 in", "Diameter 3 in", "Capacity 16 oz"],
             "unit": "inches",
-            "reference_object": "Standard smartphone for scale",
         },
         "usage_scenario": {
-            "scenario": "Morning commute",
-            "user_action": "Sipping coffee on the train",
-            "environment_details": ["Office desk", "Car cup holder", "Gym locker"],
+            "headline": "Ready for Every Moment",
+            "scene_labels": ["Commute sip", "Desk sidekick"],
         },
         "features_attributes": {
             "headline": "Built for Daily Performance",
@@ -77,13 +72,12 @@ def _non_white_bg_fill(image_type: str) -> dict:
             "usage_note": "Hand wash recommended",
         },
         "product_purpose": {
-            "core_purpose": "Keep drinks hot on the go",
-            "target_audience": "Busy commuters",
-            "problem_solved": "Cold coffee by mid-morning",
+            "headline": "Perfect For Every Moment",
+            "subheadline": "One mug, many ways to stay fueled",
+            "use_cases": ["Office desk", "Morning commute", "Gym bag", "Weekend travel"],
         },
         "product_scene": {
-            "scene_description": "Cozy morning kitchen",
-            "atmosphere": "Warm and inviting",
+            "headline": "Morning Made Better",
             "emotional_selling_points": ["Start your day right", "Comfort in every sip"],
         },
     }
@@ -182,7 +176,8 @@ class TestTemplateFormFillTool:
 
         assert "运行时模板文案规则" in content
         assert "white_bg（白底图）" in content
-        assert "shooting_angle（拍摄角度" in content
+        assert "无需填充" in content
+        assert "shooting_angle（拍摄角度" not in content
         assert "features_attributes（产品功能和属性）" in content
         assert "feature_points（功能点" in content
 
@@ -191,15 +186,15 @@ class TestTemplateFormFillTool:
 
         assert "product_scene（产品场景）" in rules
         assert "emotional_selling_points（情感卖点" in rules
-        assert "仅填技术说明" in rules
+        assert "无需填充（无图上文案字段）" in rules
 
-    def test_run_fills_white_bg_technical_fields_only(
+    def test_run_white_bg_has_no_copy_fields(
         self,
         mock_settings,
         planning_result: CreativePlanningResult,
         product_request: ProductImageRequest,
     ) -> None:
-        fill_json = json.dumps({"template_inputs": {"white_bg": _white_bg_fill()}})
+        fill_json = json.dumps({"template_inputs": {"white_bg": {}}})
         mock_llm = MagicMock()
         mock_llm.chat.return_value = ChatResponse(content=fill_json, model="test-llm")
 
@@ -208,9 +203,8 @@ class TestTemplateFormFillTool:
         result = tool.run(product_request, planning_result, [slot])
 
         assert not result.errors
-        assert result.inputs_map["white_bg"]["shooting_angle"].startswith("45-degree")
-        assert "Subtle" in result.inputs_map["white_bg"]["shadow_style"]
-        assert "拍摄角度" in result.bulk_text
+        assert slot.fields == []
+        assert result.inputs_map["white_bg"] == {}
 
     def test_run_fills_all_seven_non_white_bg_types(
         self,
@@ -243,19 +237,20 @@ class TestTemplateFormFillTool:
                 else:
                     assert str(value or "").strip(), field.key
 
-    def test_run_parses_template_inputs_zh_for_white_bg_technical_fields(
+    def test_run_parses_template_inputs_zh_for_usage_scenario_marketing_fields(
         self,
         mock_settings,
         planning_result: CreativePlanningResult,
         product_request: ProductImageRequest,
     ) -> None:
+        usage = _non_white_bg_fill("usage_scenario")
         fill_json = json.dumps(
             {
-                "template_inputs": {"white_bg": _white_bg_fill()},
+                "template_inputs": {"usage_scenario": usage},
                 "template_inputs_zh": {
-                    "white_bg": {
-                        "shooting_angle": "正面45度视角",
-                        "shadow_style": "轻微接触阴影",
+                    "usage_scenario": {
+                        "headline": "随时随地正合适",
+                        "scene_labels": "通勤畅饮，桌边拍档",
                     }
                 },
             }
@@ -267,12 +262,12 @@ class TestTemplateFormFillTool:
         result = tool.run(
             product_request,
             planning_result,
-            [_slot_for_image_type("white_bg")],
+            [_slot_for_image_type("usage_scenario")],
         )
 
         assert not result.errors
-        assert result.zh_hints_map["white_bg"]["shooting_angle"] == "正面45度视角"
-        assert result.zh_hints_map["white_bg"]["shadow_style"] == "轻微接触阴影"
+        assert result.zh_hints_map["usage_scenario"]["headline"] == "随时随地正合适"
+        assert "scene_labels" in result.zh_hints_map["usage_scenario"]
 
     def test_run_parses_template_inputs_zh_for_product_dimensions_unit(
         self,
@@ -288,7 +283,6 @@ class TestTemplateFormFillTool:
                     "product_dimensions": {
                         "dimension_labels": "高度8英寸，直径3英寸",
                         "unit": "英寸",
-                        "reference_object": "手机参照物",
                     }
                 },
             }
@@ -305,7 +299,7 @@ class TestTemplateFormFillTool:
 
         assert not result.errors
         assert result.zh_hints_map["product_dimensions"]["unit"] == "英寸"
-        assert result.zh_hints_map["product_dimensions"]["reference_object"] == "手机参照物"
+        assert "reference_object" not in result.zh_hints_map["product_dimensions"]
 
     def test_run_parses_template_inputs_zh_for_extended_labels(
         self,
@@ -456,16 +450,16 @@ class TestTemplateFormFillTool:
         slot = _slot_for_image_type("product_purpose")
         inputs_map = {
             "product_purpose": {
-                "core_purpose": "Keep drinks hot",
-                "target_audience": "",
-                "problem_solved": "Cold coffee",
+                "headline": "Perfect For Every Moment",
+                "subheadline": "",
+                "use_cases": ["Office desk", "Morning commute", "Gym bag"],
             }
         }
         warnings: list[str] = []
         _warn_empty_copy_fields(inputs_map, [slot], warnings)
 
         assert warnings
-        assert "目标用户" in warnings[0]
+        assert "副标题" in warnings[0]
 
     def test_run_reports_missing_required_fields(
         self,
@@ -540,9 +534,10 @@ class TestTemplateFormFillTool:
         fill_json = json.dumps(
             {
                 "template_inputs": {
-                    "white_bg": {
-                        "shooting_angle": "Frontansicht",
-                        "shadow_style": "Dezenter Kontaktschatten",
+                    "features_attributes": {
+                        "headline": "Gebaut für den Alltag",
+                        "feature_points": ["Auslaufsicherer Deckel", "12 Stunden warm"],
+                        "attribute_specs": ["316 Edelstahl", "BPA-frei"],
                     }
                 }
             }
@@ -556,10 +551,14 @@ class TestTemplateFormFillTool:
             marketplace_site_id="amazon_de",
         )
         tool = TemplateFormFillTool(settings=mock_settings, llm=mock_llm)
-        result = tool.run(request, planning_result, [_slot_for_image_type("white_bg")])
+        result = tool.run(
+            request,
+            planning_result,
+            [_slot_for_image_type("features_attributes")],
+        )
 
         assert not result.errors
-        assert result.inputs_map["white_bg"]["shooting_angle"] == "Frontansicht"
+        assert result.inputs_map["features_attributes"]["headline"] == "Gebaut für den Alltag"
 
         call_args = mock_llm.chat.call_args[0][0]
         system_message = call_args[0].content

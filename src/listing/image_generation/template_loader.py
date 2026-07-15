@@ -35,6 +35,7 @@ def _parse_field(raw: dict) -> TemplateField:
         type=str(raw.get("type") or "text"),
         required=bool(raw.get("required", False)),
         options=[str(o) for o in (raw.get("options") or [])],
+        on_image=bool(raw.get("on_image", True)),
     )
 
 
@@ -213,6 +214,10 @@ def strip_empty_copy_headers(text: str) -> str:
     if not source:
         return ""
 
+    def _is_separator(line: str) -> bool:
+        stripped = line.strip()
+        return bool(stripped) and set(stripped) <= {"-", "─", "—", "=", " "}
+
     lines = source.split("\n")
     result: List[str] = []
     i = 0
@@ -234,7 +239,10 @@ def strip_empty_copy_headers(text: str) -> str:
                     break
                 content_lines.append(next_line)
                 j += 1
-            if "\n".join(content_lines).strip():
+            meaningful = [
+                item for item in content_lines if item.strip() and not _is_separator(item)
+            ]
+            if meaningful:
                 result.append(line)
                 result.extend(content_lines)
             i = j
