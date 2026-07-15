@@ -132,8 +132,20 @@ class QueryKnowledgeHubTool:
         # Serialize execute() — listing_optimizer runs parallel RAG calls on the
         # shared singleton; without a lock, concurrent _ensure_initialized races
         # and produces empty-stage traces (metadata only, no query_processing).
-        self._execute_lock = asyncio.Lock()
-    
+        # Lock is created per running event loop: Dashboard calls asyncio.run()
+        # per button click, which would otherwise raise
+        # "Lock is bound to a different event loop" on the singleton.
+        self._execute_lock: Optional[asyncio.Lock] = None
+        self._lock_loop: Optional[asyncio.AbstractEventLoop] = None
+
+    def _get_execute_lock(self) -> asyncio.Lock:
+        """Return an asyncio.Lock bound to the current running event loop."""
+        loop = asyncio.get_running_loop()
+        if self._execute_lock is None or self._lock_loop is not loop:
+            self._execute_lock = asyncio.Lock()
+            self._lock_loop = loop
+        return self._execute_lock
+
     @property
     def settings(self) -> Settings:
         """Get settings, loading if necessary."""
@@ -262,7 +274,7 @@ class QueryKnowledgeHubTool:
         trace.metadata["collection"] = effective_collection
         trace.metadata["source"] = source
 
-        async with self._execute_lock:
+        async with self._get_execute_lock():
             try:
                 # Initialize components for collection
                 # Run blocking I/O (embedding API, ChromaDB, BM25) in a thread

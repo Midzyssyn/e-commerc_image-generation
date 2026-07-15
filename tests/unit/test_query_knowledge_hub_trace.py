@@ -80,6 +80,39 @@ def test_concurrent_execute_records_query_processing_stage(tmp_path):
     asyncio.run(_run())
 
 
+def test_execute_survives_successive_asyncio_run_loops():
+    """Dashboard calls asyncio.run() per click; singleton lock must not stick to an old loop."""
+    tool = QueryKnowledgeHubTool(settings=MagicMock())
+    tool._hybrid_search = _FakeHybridSearch()
+    tool._initialized = True
+    tool._current_collection = "test"
+
+    async def _once(label: str) -> MCPToolResponse:
+        with patch(
+            "src.mcp_server.tools.query_knowledge_hub.TraceCollector"
+        ) as mock_collector_cls:
+            mock_collector_cls.return_value.collect = MagicMock()
+            with patch.object(tool, "_ensure_initialized", lambda collection: None):
+                with patch.object(
+                    tool._response_builder,
+                    "build",
+                    return_value=MCPToolResponse(
+                        content=label,
+                        citations=[],
+                        metadata={},
+                        is_empty=False,
+                    ),
+                ):
+                    return await tool.execute(label, top_k=3, source="listing_optimizer")
+
+    first = asyncio.run(_once("first click"))
+    second = asyncio.run(_once("second click"))
+
+    assert first.content == "first click"
+    assert second.content == "second click"
+    assert tool._lock_loop is None or not tool._lock_loop.is_running()
+
+
 def test_execute_records_error_stage_on_init_failure(tmp_path):
     async def _run():
         tool = QueryKnowledgeHubTool(settings=MagicMock())
