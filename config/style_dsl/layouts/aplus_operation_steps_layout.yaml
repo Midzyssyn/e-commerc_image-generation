@@ -1,7 +1,7 @@
 asset_id: aplus_operation_steps_layout
 asset_type: layout
 display_name: A+ 操作步骤横版
-version: '1.0'
+version: '1.1'
 source: builtin
 image_types:
 - aplus_operation_steps
@@ -17,24 +17,30 @@ prompt_fragment: |
 
   Amazon A+ Content step-by-step instruction banner, horizontal A+ Content banner.
 
-  Numbered step flow left to right; product in progressive usage states (20–30% per step zone).
+  Exactly THREE key numbered step panels left to right; product in progressive usage states
+  (20–30% per step zone). Detailed action per panel: product part, hand, motion, result.
 
-  Top headline zone; 3–4 step panels with optional step label areas.
+  Top headline in a caption text box; each step label in its own text box / label plate under
+  or beside the illustration; optional notes in a bottom strip text box.
 
-  When ALL copy fields are empty: step flow structure without step text labels.
+  Omit prep/cleanup/trivial steps.
+
+  When ALL copy fields are empty: three-step flow structure without step text labels.
 
   ON-IMAGE TEXT POLICY (CRITICAL):
   - Render on-image text ONLY when exact strings are provided via user template form inputs.
+  - Every rendered string MUST sit inside a text box / caption panel.
 prompt_fragment_zh: |
   布局要求：
 
-   操作步骤横幅，横版 A+ 横幅。
+  操作步骤横幅，横版 A+ 横幅。
 
-  从左到右编号分步流程；产品在各步骤中渐进展示（每步区约占 20–30%）。
+  从左到右正好 3 个关键编号步骤面板；产品在各步骤中渐进展示（每步区约占 20–30%）；每步插画写清部位、手、动作方向与结果状态。
 
-  顶部主标题区；3–4 个步骤面板含可选步骤标签区。
+  主标题、每步文案、注意事项均须落在独立文本框/标签板内；省略准备/清理等次要步骤。
 
-  全部 copy 为空时仅步骤结构，无步骤文字。
+  全部 copy 为空时仅三步结构，无步骤文字。
 
   ON-IMAGE 文案策略（关键）：
   - 仅当用户通过模板表单提供了确切字符串时，才渲染画面上的文字。
+  - 所有渲染文字必须落在文本框内。

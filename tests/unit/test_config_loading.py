@@ -111,3 +111,62 @@ def test_missing_required_field_raises_error(tmp_path: Path) -> None:
 
     with pytest.raises(SettingsError, match="embedding.provider"):
         load_settings(settings_path)
+
+
+def _minimal_config(*, api_key: str = "") -> str:
+    # Avoid f-strings so placeholders like ${VAR} are not interpreted.
+    return """
+    llm:
+      provider: openai
+      model: gpt-4o-mini
+      temperature: 0.0
+      max_tokens: 1024
+      api_key: "%s"
+    embedding:
+      provider: openai
+      model: text-embedding-3-small
+      dimensions: 1536
+    vector_store:
+      provider: chroma
+      persist_directory: ./data/db/chroma
+      collection_name: knowledge_hub
+    retrieval:
+      dense_top_k: 20
+      sparse_top_k: 20
+      fusion_top_k: 10
+      rrf_k: 60
+    rerank:
+      enabled: false
+      provider: none
+      model: none
+      top_k: 5
+    evaluation:
+      enabled: false
+      provider: custom
+      metrics:
+        - hit_rate
+    observability:
+      log_level: INFO
+      trace_enabled: true
+      trace_file: ./logs/traces.jsonl
+      structured_logging: true
+    """ % (api_key,)
+
+
+def test_resolve_env_placeholders(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("DEEPSEEK_API_KEY", "resolved-from-env")
+    settings_path = tmp_path / "settings.yaml"
+    _write_yaml(settings_path, _minimal_config(api_key="${DEEPSEEK_API_KEY}"))
+
+    settings = load_settings(settings_path)
+
+    assert settings.llm.api_key == "resolved-from-env"
+
+
+def test_missing_env_placeholder_raises(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("TEST_MISSING_SETTINGS_KEY", raising=False)
+    settings_path = tmp_path / "settings.yaml"
+    _write_yaml(settings_path, _minimal_config(api_key="${TEST_MISSING_SETTINGS_KEY}"))
+
+    with pytest.raises(SettingsError, match="TEST_MISSING_SETTINGS_KEY"):
+        load_settings(settings_path)

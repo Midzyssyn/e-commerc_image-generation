@@ -33,7 +33,9 @@ class TestWorkflowLayoutPromptAssembly(unittest.TestCase):
         merged = resolve_final_prompt(ai_prompt)
         final = append_layout_rule_to_prompt(merged, layout_en)
         self.assertIn("Layout Requirements", final)
-        self.assertIn("single-focus horizontal", final.lower())
+        self.assertIn("multi-use", final.lower())
+        self.assertIn("never pure white", final.lower())
+        self.assertIn("usage action", final.lower())
 
     def test_stored_user_layout_renders_to_en(self) -> None:
         user_zh = "产品区：\n商品放左30%"

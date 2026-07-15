@@ -19,6 +19,8 @@ from src.listing.image_generation.dto import (
 from src.listing.image_generation.template_form_fill_tool import (
     TemplateFormFillTool,
     _build_template_copy_rules,
+    _fill_is_incomplete,
+    _incomplete_fill_errors,
     _warn_empty_copy_fields,
     _warn_missing_zh_hints,
 )
@@ -63,13 +65,22 @@ def _non_white_bg_fill(image_type: str) -> dict:
         "product_material": {
             "material_name": "316 Stainless Steel",
             "texture_focus": "Brushed matte finish",
-            "craft_details": ["Double-wall vacuum", "Precision welded seam"],
+            "craft_details": [
+                "Brushed sidewall grain",
+                "Precision weld seam",
+                "Lid seal ring silicone",
+                "Matte powder-coat base",
+            ],
             "summary_text": "Premium materials for lasting durability",
         },
         "operation_steps": {
             "steps_title": "How to Use",
-            "operation_steps": ["Twist open lid", "Fill with beverage", "Seal and go"],
-            "usage_note": "Hand wash recommended",
+            "operation_steps": [
+                "Twist the lid counterclockwise until it clicks open",
+                "Pour your drink into the bottle to the fill line",
+                "Twist the lid clockwise until fully sealed",
+            ],
+            "usage_note": "Hand wash recommended; do not microwave",
         },
         "product_purpose": {
             "headline": "Perfect For Every Moment",
@@ -460,8 +471,60 @@ class TestTemplateFormFillTool:
 
         assert warnings
         assert "副标题" in warnings[0]
+        assert _fill_is_incomplete(inputs_map, [slot])
+        assert any("副标题" in e for e in _incomplete_fill_errors(inputs_map, [slot]))
 
-    def test_run_reports_missing_required_fields(
+    def test_build_rules_require_marketing_fill_even_without_numbers(self) -> None:
+        rules = _build_template_copy_rules(_all_eight_slots())
+        assert "必须全部写出" in rules
+        assert "禁止因缺编号留空" in rules
+        assert "自拟对应条数" in rules
+
+    def test_prompt_requires_marketing_and_no_empty_for_missing_numbers(self) -> None:
+        from pathlib import Path
+
+        prompt = Path("config/prompts/template_form_fill.txt").read_text(encoding="utf-8")
+        assert "禁止因缺编号" in prompt or "禁止因为创意描述缺少" in prompt
+        assert "必须填满" in prompt or "必须全部" in prompt
+        assert "利于转化" in prompt
+
+    def test_run_retries_when_empty_template_inputs(
+        self,
+        mock_settings,
+        planning_result: CreativePlanningResult,
+        product_request: ProductImageRequest,
+    ) -> None:
+        complete = {
+            "template_inputs": {
+                "features_attributes": _non_white_bg_fill("features_attributes"),
+            },
+            "template_inputs_zh": {
+                "features_attributes": {
+                    "headline": "专为每日表现打造",
+                    "feature_points": "防漏杯盖、12小时保温",
+                    "attribute_specs": "316不锈钢、BPA-free杯盖",
+                }
+            },
+        }
+        mock_llm = MagicMock()
+        mock_llm.chat.side_effect = [
+            ChatResponse(content='{"template_inputs": {}}', model="test-llm"),
+            ChatResponse(content=json.dumps(complete), model="test-llm"),
+        ]
+
+        tool = TemplateFormFillTool(settings=mock_settings, llm=mock_llm)
+        result = tool.run(
+            product_request,
+            planning_result,
+            [_slot_for_image_type("features_attributes")],
+        )
+
+        assert mock_llm.chat.call_count == 2
+        assert not result.errors
+        assert result.inputs_map["features_attributes"]["headline"] == "Built for Daily Performance"
+        assert "禁止因缺编号留空" in mock_llm.chat.call_args_list[1].args[0][1].content
+
+    def test_run_reports_incomplete_after_failed_retry(
         self,
         mock_settings,
         planning_result: CreativePlanningResult,
@@ -486,9 +549,10 @@ class TestTemplateFormFillTool:
             [_slot_for_image_type("features_attributes")],
         )
 
-        assert not result.errors
+        assert mock_llm.chat.call_count == 2
+        assert result.errors
+        assert any("功能点" in e or "属性参数" in e or "营销文案" in e for e in result.errors)
         assert result.inputs_map["features_attributes"]["headline"] == "Only Headline"
-        assert any("功能点" in w or "属性参数" in w for w in result.warnings)
 
     def test_uses_llm_factory_when_llm_not_injected(self, mock_settings) -> None:
         with patch(

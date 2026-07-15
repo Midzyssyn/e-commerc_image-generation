@@ -27,7 +27,7 @@ white_bg:
 product_purpose:
   frame_height_min: 30
   frame_height_max: 40
-  scene_hint: "multi-use Perfect For infographic; center product with 3-4 compact use-case vignettes; soft tinted background, never pure white"
+  scene_hint: "multi-use Perfect For infographic; center product with exactly 4 compact use-case vignettes; soft tinted background, never pure white"
   scale_anchors:
     - desk surface
     - travel bag

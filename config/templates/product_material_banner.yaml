@@ -49,10 +49,23 @@ prompt_template: |
 
   Place the product in central C-position as the primary visual focus.
 
+  UNIQUE DETAIL CALLOUTS (CRITICAL):
+  - Surround the product with exactly FOUR circular macro zoom-in callouts.
+  - The four macros MUST show four mutually distinct, recognizable details
+    (different product parts and/or distinct texture/craft features).
+  - Do NOT repeat the same brushed surface, same patch of material, or four generic
+    "material close-ups" that look identical.
+  - Each callout must have a clear anchor point on the product (e.g. lid seal ring,
+    sidewall grain, weld seam, edge binding) connected by thin dotted or pointer lines.
+  - Match craft_details count and order when provided (exactly 4 distinct labels).
+  - Reference images lock product appearance and real materials only — do NOT duplicate
+    one crop of the reference photo into all four callouts.
+
   COPY-DEPENDENT LAYOUT (CRITICAL):
   - When ALL template copy fields are empty: render clean product photography ONLY.
     Do NOT add circular callouts, pointer lines, label zones, or any infographic UI chrome.
-  - When copy fields are provided: render the supplied text verbatim on callout labels and summary banner.
+  - When copy fields are provided: render the supplied text verbatim on callout labels
+    and summary banner.
 
   --------------------------------------------------
 
@@ -63,9 +76,9 @@ prompt_template: |
 
   2. MATERIAL DETAIL CALLOUT SYSTEM
   When craft_details or texture_focus are provided:
-  - Surround the product with circular macro zoom-in callouts
-  - Connect callouts with thin dotted or pointer lines
-  - Label each callout with supplied text verbatim
+  - Exactly four mutually unique circular macro callouts as above
+  - Connect each callout to its specific product part with pointer lines
+  - Label each callout with supplied craft_details text verbatim (one label per callout)
 
   3. BOTTOM SUMMARY BANNER
   When summary_text is provided, add a full-width bottom banner displaying that text verbatim.
@@ -101,5 +114,5 @@ prompt_template: |
 
   This template only defines:
   → material closeup layout structure
-  → macro callout system
+  → unique macro callout system
   → information architecture

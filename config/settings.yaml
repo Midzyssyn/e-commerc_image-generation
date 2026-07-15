@@ -11,7 +11,7 @@ llm:
   deployment_name: "deepseek-chat"
   azure_endpoint: ""
   api_version: ""
-  api_key: "sk-xxxx"  # Set DEEPSEEK_API_KEY in .env (see config/test_credentials.yaml)
+  api_key: "${DEEPSEEK_API_KEY}"  # Set DEEPSEEK_API_KEY in .env
   base_url: "https://api.deepseek.com"
   temperature: 0.0
   max_tokens: 4096
@@ -20,15 +20,15 @@ llm:
 # Embedding Configuration
 # =============================================================================
 embedding:
-  provider: "ollama"  # Options: openai, azure, ollama
-  model: "nomic-embed-text"
-  dimensions: 768  # nomic-embed-text typical dims (used for validation)
+  provider: "openai"  # Options: openai, azure, ollama (百炼走 OpenAI 兼容接口)
+  model: "text-embedding-v4"
+  dimensions: 1024  # text-embedding-v4 默认维度
   # Azure-compatible settings (azure_endpoint triggers Azure compat mode):
   azure_endpoint: ""
   deployment_name: ""
   api_version: ""
-  api_key: ""
-  base_url: "http://localhost:11434"
+  api_key: "${DASHSCOPE_API_KEY}"  # 与 image_generation / 百炼共用
+  base_url: "https://ws-6lj8uckbt228j2z2.cn-beijing.maas.aliyuncs.com/compatible-mode/v1"
 
 # =============================================================================
 # Vision LLM Configuration (for Image Captioning)
@@ -40,7 +40,7 @@ vision_llm:
   azure_endpoint: ""
   deployment_name: ""
   api_version: ""
-  api_key: "sk-xxxx"  # Set OPENAI_API_KEY in .env (DashScope compatible-mode key)
+  api_key: "${OPENAI_API_KEY}"  # Set OPENAI_API_KEY in .env (DashScope compatible-mode key)
   base_url: "https://ws-6lj8uckbt228j2z2.cn-beijing.maas.aliyuncs.com/compatible-mode/v1"
   max_image_size: 2048  # Max dimension (width/height) for image compression
   vlm_max_concurrency: 3  # 创意方案参考图 VLM 并行上限，1=串行
@@ -97,7 +97,7 @@ observability:
 image_generation:
   provider: "wan_image"  # Options: gpt_image, wan_image, flux, comfyui (phase 2)
   model: "wan2.7-image"
-  api_key: "sk-xxxx"  # DashScope API Key（可与 vision_llm 共用）
+  api_key: "${DASHSCOPE_API_KEY}"  # Set DASHSCOPE_API_KEY in .env（可与 vision_llm 共用）
   base_url: "https://ws-6lj8uckbt228j2z2.cn-beijing.maas.aliyuncs.com/api/v1"
   size: "2K"
   output_collection: "product_generation"
@@ -113,7 +113,7 @@ ingestion:
   chunk_size: 1000
   chunk_overlap: 200
   splitter: "recursive"  # Options: recursive, semantic, fixed_length
-  batch_size: 100
+  batch_size: 10  # 百炼 text-embedding-v3/v4 单次最多 10 条
   
   # Chunk Refiner Configuration (C5)
   chunk_refiner:

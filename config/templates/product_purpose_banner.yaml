@@ -39,18 +39,23 @@ prompt_template: |
   Layout Requirements:
 
   Use a horizontal multi-use purpose infographic: product centered as the visual anchor,
-  surrounded by 3–4 compact use-case vignettes (mini scene or pictogram panels), each with a short label zone.
+  surrounded by exactly 4 compact use-case vignettes (mini scene panels), each with a short label zone.
 
   Product scale approximately 30–40% of frame height at center (or slightly lower-center).
 
   Background: soft color gradient or light ambient lifestyle tint — NOT pure white (#FFFFFF).
   Do NOT use Amazon main-image pure white studio look.
 
-  Each vignette may show a simplified setting (desk, commute bag, gym mat, kitchen counter, etc.)
-  and optional simplified human silhouette / hands for context.
+  VIGNETTE CONTENT (CRITICAL):
+  - Vignette count MUST be exactly 4, matching the 4 Use Cases items in the same order.
+  - Each vignette MUST show BOTH: (1) the exact product in use or clearly placed in that scene,
+    AND (2) a clear human action with the product (hands holding/operating/drinking/applying, etc.).
+  - Do NOT render empty environment-only panels, pictogram icons without the product, or vignettes
+    with no usage action.
+  - Vignette scenes and actions come from the creative plan description (numbered 小景), NOT from
+    reference photos as a script to copy. Reference images only lock product appearance fidelity.
 
-  Target audience and which vignette settings appear come from the creative plan
-  (persona/scene/description), NOT from template copy fields.
+  Target audience labels are NOT on-image copy fields; use creative plan persona/scene only.
 
   Do NOT use a dual full-bleed split-screen like usage_scenario.
   Do NOT turn the whole frame into one editorial lifestyle hero scene like product_scene.
@@ -58,9 +63,10 @@ prompt_template: |
 
   COPY-DEPENDENT LAYOUT (CRITICAL):
   - When ALL template copy fields are empty: still render the multi-use vignette composition
-    with soft ambient background, but without text labels or headline chrome.
+    (product + action in each vignette) with soft ambient background, but without text labels
+    or headline chrome.
   - When copy fields are provided: render the supplied marketing text verbatim
-    (headline / subheadline / one short use-case label per vignette).
+    (headline / subheadline / one short use-case label per matching vignette, same order).
 
   --------------------------------------------------
 
@@ -90,10 +96,10 @@ prompt_template: |
   All meaning must come from external systems:
   - Product Analysis Layer (defines purpose and benefits)
   - Style Layer (defines lighting and tone)
-  - Creative Plan Layer (defines vignette settings via persona/scene/description)
+  - Creative Plan Layer (defines numbered vignette settings via description)
   - User Input Layer (defines on-image marketing copy)
 
   This template only defines:
   → multi-use purpose infographic layout
-  → center product + surrounding use-case vignette structure
+  → center product + surrounding use-case vignette structure (product + action per panel)
   → visual hierarchy

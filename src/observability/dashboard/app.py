@@ -61,6 +61,11 @@ def _page_product_image_manager() -> None:
     render()
 
 
+def _page_advertising_overview() -> None:
+    from src.observability.dashboard.pages.advertising_overview import render
+    render()
+
+
 # ── Navigation ───────────────────────────────────────────────────────
 
 pages = [
@@ -70,6 +75,7 @@ pages = [
     st.Page(_page_copy_analysis_manager, title="Copy Analysis Manager", icon="📋"),
     st.Page(_page_listing_optimizer_manager, title="Listing 优化", icon="🛒"),
     st.Page(_page_product_image_manager, title="商品图生成", icon="🖼️"),
+    st.Page(_page_advertising_overview, title="广告辅助", icon="📢"),
     st.Page(_page_ingestion_traces, title="Ingestion Traces", icon="🔬"),
     st.Page(_page_query_traces, title="Query Traces", icon="🔎"),
     st.Page(_page_evaluation_panel, title="Evaluation Panel", icon="📏"),

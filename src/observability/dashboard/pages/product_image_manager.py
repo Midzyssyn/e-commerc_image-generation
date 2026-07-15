@@ -1904,11 +1904,20 @@ def _run_auto_template_fill(
         _sync_request_from_session()
 
     progress_bar.progress(1.0, text="✅ 模板与动态表单已就绪")
-    if fill_result.errors:
-        status_text.warning(
-            "模板表单部分填充失败：\n"
-            + "\n".join(f"- {e}" for e in fill_result.errors)
+    if fill_result.errors or not fill_result.inputs_map:
+        detail_lines = list(fill_result.errors) or [
+            "模板文案未生成或为空，请点击「重新填充模板文案」。"
+        ]
+        prefix = (
+            "创意方案已生成，但模板文案未填充完整"
+            if combined_message
+            else "模板文案未填充完整"
         )
+        status_text.warning(
+            f"{prefix}，请点「重新填充模板文案」：\n"
+            + "\n".join(f"- {e}" for e in detail_lines)
+        )
+        progress_bar.progress(1.0, text="模板文案填充未完成")
     elif fill_result.warnings:
         status_text.warning(
             "模板与动态表单已就绪，但有提示：\n"
@@ -1919,11 +1928,6 @@ def _run_auto_template_fill(
             status_text.success("创意方案与模板文案已就绪。")
         else:
             status_text.success("模板文案已填充。")
-    else:
-        if combined_message:
-            status_text.success("创意方案已就绪。")
-        else:
-            status_text.success("模板文案生成完成。")
 
 
 def _run_plan_and_template_fill(

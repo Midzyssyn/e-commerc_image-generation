@@ -19,30 +19,34 @@
 
 规则：
 1. 只输出合法 JSON，不要 markdown 代码块或额外说明。
-2. template_inputs 中每个字段的值必须使用 marketplace.on_image_copy_language 指定的语言，简洁有力，符合 Amazon 电商语气，适合作为图上可见营销文案（headline / title / benefit / callout 等）。
-3. 硬约束（CRITICAL）：所有 fields 的值必须是可印在图上的短文案句子或卖点短语。禁止填写拍摄角度、阴影风格、使用场景指导、用户动作、环境细节指导、目标用户标签、人物氛围说明、参照物指示等创意元数据——这些由左侧创意规划（persona/scene/description）负责，不得作为 template_inputs 字段内容，也不得指望它们被印在图上。
-4. headline、title 类字段：短、有冲击力；subheadline 类：补充核心利益；list 类型字段用 JSON 字符串数组。各 image_type 的必填字段与填充要点见下方「运行时模板文案规则」注入块。
-5. select 类型字段：若 options 为英文或其他语言，输出对应 marketplace 语言的等价展示文案（语义一致，符合当地电商习惯）；不得自造与 options 无关的选项。
-6. required 为 true 的字段不可为空字符串。
-7. 每个槽位的文案须与该槽位 image_plan.description 的创意方向一致，并体现 product_analysis 中的品类、材质与卖点。
-8. 合规：避免绝对化医疗声明、未经验证的疗效承诺；使用常见电商合规表述。
-9. 仅填充上下文中 slots 列表里出现的 image_type；不要输出 skipped 槽位；若某槽位 fields 为空数组（如 white_bg），则不要输出该 image_type 的字段对象，或输出空对象。
-10. template_inputs_zh 为运营可读的中文对照（CRITICAL）：template_inputs 中每个非空 field_key，template_inputs_zh 必须有对应 field_key 的中文忠实翻译/释义，不得遗漏任何 text/list/select 字段（含 product_dimensions 的单位/尺寸标注 list 等）；field_key 须与 template_inputs 完全一致；空字段省略；list 字段中文项用顿号或逗号连接；不得改写或营销化，忠实翻译即可。
-11. 全局硬规则：list 类型字段至少 2 项，信息图类（features_attributes、product_material、operation_steps、product_dimensions）建议 3–4 项；有文案字段的槽位中每个 text/list 字段都必须有实质内容，不得留空或仅填占位符。
-12. white_bg（白底图）：无图上文案字段，无需填充；输出中可省略该 image_type 或给出空对象。
-13. product_dimensions（产品尺寸）：全部填满——尺寸标注 list、单位。dimension_labels 每项必须带轴向前缀+数值+单位（单位可写在项内或共用 unit 字段，二选一，禁止重复写三遍）：垂直轴用 高度/Height；水平轴用 宽度/Width、深度/Depth、长度/Length；圆形用 直径/Diameter；非尺寸线标注（独立 callout）用 容量/Capacity、重量/Weight。示例：["Height: 8 in", "Width: 3 in", "Capacity: 16 oz"]。禁止无前缀纯数字、营销 headline、凑数重复；list 项数 2–4 项且与产品形态相关。参照物不要写入模板文案。
-14. usage_scenario（产品运用场景）：全部填满——主标题 + 场景卖点标签 list（≥2 项，对应左右场景的短营销标签）。场景环境与用户动作由创意规划负责，勿填入字段。
-15. features_attributes（产品功能和属性）：全部填满——主标题 + 功能点 list + 属性参数 list，各 list 至少 2 项。
-16. product_material（产品材质）：全部填满——材质名称、纹理焦点、工艺细节 list、底部总结文案。
-17. operation_steps（解析产品操作步骤）：全部填满——步骤标题、操作步骤 list（3–4 步）、注意事项。
-18. product_purpose（产品用途 / Perfect For 多用途信息图）：全部填满——主标题、副标题、用途场景标签 use_cases list（3–4 项短标签，如 Office / Travel / Gym / Home，对应各 vignette）。目标用户与 vignette 画面写在创意规划 persona/scene/description，勿作为图上文案字段。
-19. product_scene（产品场景）：全部填满——主标题（可短）+ 情感卖点 list（≥2 项）。场景描述与人物氛围由创意规划负责，勿填入字段。
-20. aplus_brand_story（A+ 品牌故事）：全部填满——主标题、品牌标语、品牌故事要点 list（≥2 项）。
-21. aplus_selling_points（A+ 产品卖点）：全部填满——主标题 + 核心卖点 list（3–5 项）+ 副标题。
-22. aplus_product_details（A+ 产品细节）：全部填满——细节标题 + 工艺/材质/部件 list（≥3 项）。
-23. aplus_advantage_comparison（A+ 优势对比）：全部填满——对比标题 + 本品优势 list + 竞品劣势 list（各 ≥2 项）。
-24. aplus_usage_scene（A+ 使用场景）：全部填满——主标题 + 场景亮点 list（≥2 项短卖点）。场景描述与用户动作由创意规划负责，勿填入字段。
-25. aplus_operation_steps（A+ 操作步骤）：全部填满——步骤标题、操作步骤 list（3–4 步）、注意事项。
+2. template_inputs 中每个字段的值必须使用 marketplace.on_image_copy_language 指定的语言，简洁有力，符合 Amazon 电商语气，适合作为图上可见营销文案（headline / title / benefit / callout 等）。文案须利于转化：突出利益点、规格信任或清晰行动指令。
+3. 硬约束（CRITICAL）——什么能写 / 什么不能写：
+   - 必须写：headline、卖点 list、场景短营销标签、步骤指令、材质/工艺 callout、尺寸标注等「可原样印在图上」的营销短文案。
+   - 禁止写：拍摄角度、阴影风格、光影指导、目标用户标签、人物氛围说明、参照物指示、整段使用场景描写或用户动作剧本等创意元数据——这些由左侧创意规划（persona/scene/description）负责，不得作为 template_inputs 字段内容。
+   - 允许：用法提示类短卖点标签、步骤操作句、材质部位短标签（它们是图上营销 copy，不是创意指导元数据）。
+4. CRITICAL——必须填满：凡 slots 中 fields 非空的槽（white_bg 除外），每个 text/list 字段都必须写出实质营销文案，不得留空、不得仅填占位符。依据 product_name、selling_points、product_analysis、visual_identity_brief 与对应槽 image_plan 生成；禁止因为创意描述缺少「小景/细节/步骤」编号就整槽留空——若描述无编号，仍须从商品事实与视觉身份自拟对应条数。
+5. headline、title 类字段：短、有冲击力；subheadline 类：补充核心利益；list 类型字段用 JSON 字符串数组。各 image_type 的必填字段与填充要点见下方「运行时模板文案规则」注入块。
+6. select 类型字段：若 options 为英文或其他语言，输出对应 marketplace 语言的等价展示文案（语义一致，符合当地电商习惯）；不得自造与 options 无关的选项。
+7. required 为 true 的字段不可为空字符串。
+8. 每个槽位的文案须与该槽位 image_plan 的创意方向一致，并体现 product_analysis 中的品类、材质与卖点。
+9. 合规：避免绝对化医疗声明、未经验证的疗效承诺；使用常见电商合规表述。
+10. 仅填充上下文中 slots 列表里出现的 image_type；不要输出 skipped 槽位；若某槽位 fields 为空数组（如 white_bg），则不要输出该 image_type 的字段对象，或输出空对象。
+11. template_inputs_zh 为运营可读的中文对照（CRITICAL）：template_inputs 中每个非空 field_key，template_inputs_zh 必须有对应 field_key 的中文忠实翻译/释义，不得遗漏任何 text/list/select 字段（含 product_dimensions 的单位/尺寸标注 list 等）；field_key 须与 template_inputs 完全一致；空字段省略；list 字段中文项用顿号或逗号连接；不得改写或营销化，忠实翻译即可。
+12. 全局硬规则：list 类型字段至少 2 项；features_attributes、product_dimensions 建议 3–4 项；product_material 的 craft_details 固定正好 4 项（见规则 17）；operation_steps / aplus_operation_steps 的步骤 list 固定正好 3 项（见规则 18/26）；product_purpose 的 use_cases 固定正好 4 项（见规则 19）；有文案字段的槽位中每个 text/list 字段都必须有实质内容。
+13. white_bg（白底图）：无图上文案字段，无需填充；输出中可省略该 image_type 或给出空对象。
+14. product_dimensions（产品尺寸）：全部填满——尺寸标注 list、单位。dimension_labels 每项必须带轴向前缀+数值+单位（单位可写在项内或共用 unit 字段，二选一，禁止重复写三遍）：垂直轴用 高度/Height；水平轴用 宽度/Width、深度/Depth、长度/Length；圆形用 直径/Diameter；非尺寸线标注（独立 callout）用 容量/Capacity、重量/Weight。示例：["Height: 8 in", "Width: 3 in", "Capacity: 16 oz"]。禁止无前缀纯数字、营销 headline、凑数重复；list 项数 2–4 项且与产品形态相关。参照物不要写入模板文案。
+15. usage_scenario（产品运用场景）：全部填满——主标题 + 场景卖点标签 list（≥2 项短营销标签，如 Commute sip）。画面环境与用户动作由创意规划负责，勿把长段场景描写当字段值。
+16. features_attributes（产品功能和属性）：全部填满——主标题 + 功能点 list + 属性参数 list，各 list 至少 2 项。
+17. product_material（产品材质，仅本类型）：全部填满——材质名称、纹理焦点、工艺细节 craft_details list（固定正好 4 项）、底部总结文案。若 description 已有「细节1…细节4」则同序对齐；若无编号，仍须从 visual_identity_brief / 商品信息自拟正好 4 条互不重复、含部位或特色工艺的短标签。禁止因缺编号留空。
+18. operation_steps（解析产品操作步骤，仅本类型）：全部填满——步骤标题、操作步骤 list（固定正好 3 项）、注意事项。若有「步骤1–3」则对齐；否则从品类自拟 3 条关键使用指令短句（含部位/方向）。禁止因缺编号留空。
+19. product_purpose（产品用途 / Perfect For 多用途信息图，仅本类型）：全部填满——主标题、副标题、用途场景标签 use_cases（固定正好 4 项）。若有「小景1…小景4」则同序对齐；若无编号，仍须自拟 4 条可上屏短利益标签。禁止粘贴整段创意描述；禁止目标用户/拍摄角度元数据；禁止因缺编号留空。
+20. product_scene（产品场景）：全部填满——主标题（可短）+ 情感卖点 list（≥2 项）。长段场景/人物氛围由创意规划负责，勿填入字段。
+21. aplus_brand_story（A+ 品牌故事）：全部填满——主标题、品牌标语、品牌故事要点 list（≥2 项）。
+22. aplus_selling_points（A+ 产品卖点）：全部填满——主标题 + 核心卖点 list（3–5 项）+ 副标题。
+23. aplus_product_details（A+ 产品细节）：全部填满——细节标题 + 工艺/材质/部件 list（≥3 项）。
+24. aplus_advantage_comparison（A+ 优势对比）：全部填满——对比标题 + 本品优势 list + 竞品劣势 list（各 ≥2 项）。
+25. aplus_usage_scene（A+ 使用场景）：全部填满——主标题 + 场景亮点 list（≥2 项短卖点）。长段场景/用户动作由创意规划负责。
+26. aplus_operation_steps（A+ 操作步骤，仅本类型）：全部填满——主标题、操作步骤 list（固定正好 3 项）、注意事项。规则同主图步骤：有编号则对齐，无编号则自拟，禁止留空。
 
 上下文字段说明：
 - marketplace：目标站点（display_name、language_name、on_image_copy_language）

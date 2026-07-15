@@ -3,11 +3,14 @@
 from __future__ import annotations
 
 import os
+import re
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Union
 
 import yaml
+
+_ENV_PLACEHOLDER_RE = re.compile(r"\$\{([A-Za-z_][A-Za-z0-9_]*)\}")
 
 # ---------------------------------------------------------------------------
 # Repo root & path resolution
@@ -384,6 +387,32 @@ def _load_env_file() -> None:
                 os.environ[key] = value
 
 
+def _resolve_env_string(value: str) -> str:
+    """Replace ``${VAR}`` placeholders in *value* using ``os.environ``."""
+
+    def _replace(match: re.Match[str]) -> str:
+        name = match.group(1)
+        if name not in os.environ:
+            raise SettingsError(
+                f"Environment variable '{name}' is not set "
+                f"(referenced as ${{{name}}} in settings)"
+            )
+        return os.environ[name]
+
+    return _ENV_PLACEHOLDER_RE.sub(_replace, value)
+
+
+def _resolve_env_placeholders(data: Any) -> Any:
+    """Recursively resolve ``${VAR}`` placeholders in a YAML-loaded structure."""
+    if isinstance(data, dict):
+        return {key: _resolve_env_placeholders(value) for key, value in data.items()}
+    if isinstance(data, list):
+        return [_resolve_env_placeholders(item) for item in data]
+    if isinstance(data, str):
+        return _resolve_env_string(data)
+    return data
+
+
 def load_settings(path: str | Path | None = None) -> Settings:
     """Load settings from a YAML file and validate required fields.
 
@@ -401,6 +430,7 @@ def load_settings(path: str | Path | None = None) -> Settings:
     with settings_path.open("r", encoding="utf-8") as handle:
         data = yaml.safe_load(handle)
 
-    settings = Settings.from_dict(data or {})
+    data = _resolve_env_placeholders(data or {})
+    settings = Settings.from_dict(data)
     validate_settings(settings)
     return settings

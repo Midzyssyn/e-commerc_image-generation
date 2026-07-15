@@ -46,16 +46,19 @@ _IMAGE_TYPE_SCALE_HINTS: Dict[str, str] = {
     "product_dimensions": "40–55%，尺寸标注线布局锚点",
     "usage_scenario": "10–18%，双环境运用，强调用户动作",
     "features_attributes": "中心 C 位约 35–45%，功能属性信息图",
-    "product_material": "中心 + macro 材质标注",
-    "operation_steps": "左侧就绪态约 25–35%，分步操作流程",
-    "product_purpose": "30–40% 居中，周边 3–4 个用途 vignette，柔色氛围底（禁止纯白）",
+    "product_material": "中心本品 + 周边正好 4 个互不重复 macro 细节标注",
+    "operation_steps": "左侧就绪态约 25–35%，中部固定 3 个关键步骤流程",
+    "product_purpose": (
+        "30–40% 居中 + 周边正好 4 个编号用途小景面板（柔色底，禁止纯白）；"
+        "description 必须在【背景元素】【人物】按「小景1…小景4」同序写出环境与使用动作，每景本品可见"
+    ),
     "product_scene": "10–18%，氛围 lifestyle，人物作比例锚",
     "aplus_brand_story": "20–35%，横版品牌叙事横幅，产品作视觉锚点",
     "aplus_selling_points": "20–32%，横版信息图，核心卖点 callout 网格",
     "aplus_product_details": "25–38%，横版细节特写/部件拆解",
     "aplus_advantage_comparison": "12–20%，对比表布局，本品与竞品/旧款并列",
     "aplus_usage_scene": "12–20%，生活方式场景，人物作比例参照",
-    "aplus_operation_steps": "20–30%，分步操作说明横版流程",
+    "aplus_operation_steps": "20–30%，固定 3 个关键步骤横版流程",
 }
 
 _IMAGE_TYPE_CREATIVE_FOCUS: Dict[str, str] = {
@@ -63,16 +66,39 @@ _IMAGE_TYPE_CREATIVE_FOCUS: Dict[str, str] = {
     "product_dimensions": "主体位置写标注线布局，不写具体测量数值",
     "usage_scenario": "强调用户在做什么、在哪里用，非情感故事",
     "features_attributes": "突出功能点与参数的信息图构图",
-    "product_material": "突出材质纹理与工艺特写",
-    "operation_steps": "突出分步操作/使用流程，非组装零件清单",
-    "product_purpose": "Perfect For 多用途信息图；vignette 内可示意人物，勿做成双分屏运用场景或整幅 lifestyle 大场景",
+    "product_material": (
+        "仅本类型：四周正好 4 个互不重复的材质/工艺 macro。"
+        "【主体位置】中心本品 + 周边细节1–4 方位。"
+        "【背景元素】按细节1、细节2、细节3、细节4 编号：每条写清锚定部位 + 特色外观特征"
+        "（优先从视觉身份/参考图材质与结构描述中挑选具辨识度的点；商品信息已写明部位则优先采用）；"
+        "禁止四条同义重复或同一表面四连贴。"
+        "参考图只锁外形与真实材质，勿把参考图同一裁切复刻到四个标注。"
+    ),
+    "operation_steps": (
+        "仅本类型：固定 3 个关键使用步骤（省略准备/清理）。"
+        "【主体位置】左就绪态产品 + 中部步骤1–3 横向流程 + 可选右侧细节。"
+        "【背景元素】【人物】按步骤1、步骤2、步骤3 编号：每步写清本品部位、手/朝向、动作方向与完成后状态；禁止笼统「打开」「使用」。"
+        "图上文案区由模板文本框承载，description 不写标题排版；参考图只锁外形。"
+    ),
+    "product_purpose": (
+        "仅本类型：Perfect For 多用途信息图。"
+        "【主体位置】写中心本品 30–40% 与周边正好 4 个小景方位（如左上/右上/左下/右下），禁止纯白底、整幅单场景、双分屏。"
+        "【产品展示角度】中心产品角度清楚；每个小景内本品均须完整可见可识别（手持或放置）。"
+        "【背景元素】必须编号列出小景1、小景2、小景3、小景4（固定 4 个），每条含具体互不重复场景名+环境，并写明本品如何出现在该小景；禁止空泛场景A/B；小景剧情依品类虚构，勿把参考图场景当必须复刻剧本。"
+        "【氛围】柔色渐变或浅氛围底。"
+        "【人物】与小景1–4 同序一一对应，每条写「谁+正在对产品做什么」；整段禁止写「无」，必要时用手部特写操作本品。"
+        "勿做成 usage_scenario 双分屏或 product_scene 整幅 lifestyle"
+    ),
     "product_scene": "人物/氛围必填，区别于 usage_scenario 的功能演示",
     "aplus_brand_story": "品牌理念与产品起源叙事，情感连接，非硬销",
     "aplus_selling_points": "3–5 个核心卖点信息图，突出差异化价值",
     "aplus_product_details": "工艺/材质/结构特写，突出品质感",
     "aplus_advantage_comparison": "对比表构图，突出本品优势列",
     "aplus_usage_scene": "真实使用环境，人物/场景作比例参照",
-    "aplus_operation_steps": "清晰分步流程，每步一个动作焦点",
+    "aplus_operation_steps": (
+        "仅本类型：固定 3 个关键步骤横版流程。"
+        "每步按步骤1–3 写清部位、手、动作方向与结果状态；图上文案进文本框；禁止 4+ 步或琐碎预备步骤；参考图只锁外形"
+    ),
 }
 
 
@@ -99,7 +125,8 @@ def _build_image_type_rules(generation_mode: str | None = None) -> str:
     else:
         lines.append(
             "对 usage_scenario、product_scene 须指定人物或环境作为比例参照；"
-            "product_purpose 用周边用途 vignette（可示意人物），勿写成双分屏或纯白底；"
+            "product_purpose 仅本类型要求【背景元素】【人物】固定写编号小景1–4（每景环境+使用动作+本品可见），"
+            "勿写成双分屏或纯白底，小景勿复刻参考图场景；"
             "white_bg 人物写「无」。"
         )
     return "\n".join(lines)

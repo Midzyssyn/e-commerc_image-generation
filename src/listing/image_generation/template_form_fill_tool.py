@@ -14,6 +14,7 @@ from src.listing.image_generation.bulk_form_parser import (
     SlotFormContext,
     build_bulk_form_text,
 )
+from src.listing.image_generation.dto import CreativePlanningResult, ProductImageRequest
 from src.listing.image_generation.mode_registry import label_for_image_type
 from src.listing.image_generation.dynamic_form import validate_inputs
 from src.listing.image_generation.json_utils import extract_json_object
@@ -33,19 +34,31 @@ PROMPT_PATH = "config/prompts/template_form_fill.txt"
 
 _TEMPLATE_COPY_FILL_HINTS: Dict[str, str] = {
     "white_bg": "无需填充（无图上文案字段）；输出可省略或给空对象",
-    "product_dimensions": "全部填满：尺寸标注 list（≥2 项，每项须带轴向前缀如 Height/Width/直径/高度 + 数值 + 单位）、单位；勿填参照物",
-    "usage_scenario": "全部填满：主标题 + 场景卖点标签 list（≥2 项短营销标签）；勿填拍摄角度/使用场景指导/用户动作",
-    "features_attributes": "全部填满：主标题 + 功能点 list + 属性参数 list（各 ≥2 项）",
-    "product_material": "全部填满：材质名称、纹理焦点、工艺细节 list（≥2 项）、底部总结文案",
-    "operation_steps": "全部填满：步骤标题、操作步骤 list（3–4 步）、注意事项",
-    "product_purpose": "全部填满：主标题 + 副标题 + 用途场景标签 list（3–4 项短标签，对应各 vignette）；勿填目标用户元数据",
-    "product_scene": "全部填满：主标题 + 情感卖点 list（≥2 项）；勿填场景描述/人物氛围元数据",
-    "aplus_brand_story": "全部填满：主标题、品牌标语、品牌故事要点 list（≥2 项）",
-    "aplus_selling_points": "全部填满：主标题 + 核心卖点 list（3–5 项）+ 副标题",
-    "aplus_product_details": "全部填满：细节标题 + 工艺/材质/部件 list（≥3 项）",
-    "aplus_advantage_comparison": "全部填满：对比标题 + 本品优势 list + 竞品劣势 list（各 ≥2 项）",
-    "aplus_usage_scene": "全部填满：主标题 + 场景亮点 list（≥2 项短卖点）；勿填场景描述/用户动作元数据",
-    "aplus_operation_steps": "全部填满：步骤标题、操作步骤 list（3–4 步）、注意事项",
+    "product_dimensions": "必须全部填满：尺寸标注 list（≥2 项，每项须带轴向前缀如 Height/Width/直径/高度 + 数值 + 单位）、单位；勿填参照物",
+    "usage_scenario": "必须全部填满：主标题 + 场景卖点短标签 list（≥2 项营销标签）；勿填拍摄角度/长段场景描写/用户动作剧本",
+    "features_attributes": "必须全部填满：主标题 + 功能点 list + 属性参数 list（各 ≥2 项）",
+    "product_material": (
+        "必须全部填满：材质名称、纹理焦点、craft_details（正好 4 项）、底部总结。"
+        "有「细节1–4」则同序对齐；无编号则从视觉身份/商品事实自拟 4 条互异短标签；禁止因缺编号留空"
+    ),
+    "operation_steps": (
+        "必须全部填满：步骤标题 + 操作步骤 list（正好 3 项）+ 注意事项。"
+        "有步骤编号则对齐；否则自拟 3 条含部位/方向的指令短句；禁止因缺编号留空"
+    ),
+    "product_purpose": (
+        "必须全部填满：主标题 + 副标题 + use_cases（正好 4 项上屏短利益标签）。"
+        "有「小景1–4」则同序对齐；无编号则自拟 4 条；禁止因缺编号留空，禁止粘贴整段创意描述"
+    ),
+    "product_scene": "必须全部填满：主标题 + 情感卖点 list（≥2 项）；勿填长段场景/人物氛围元数据",
+    "aplus_brand_story": "必须全部填满：主标题、品牌标语、品牌故事要点 list（≥2 项）",
+    "aplus_selling_points": "必须全部填满：主标题 + 核心卖点 list（3–5 项）+ 副标题",
+    "aplus_product_details": "必须全部填满：细节标题 + 工艺/材质/部件 list（≥3 项）",
+    "aplus_advantage_comparison": "必须全部填满：对比标题 + 本品优势 list + 竞品劣势 list（各 ≥2 项）",
+    "aplus_usage_scene": "必须全部填满：主标题 + 场景亮点 list（≥2 项短卖点）；勿填长段场景描写",
+    "aplus_operation_steps": (
+        "必须全部填满：主标题 + 操作步骤 list（正好 3 项）+ 注意事项。"
+        "有编号则对齐，无编号则自拟；禁止因缺编号留空"
+    ),
 }
 
 
@@ -62,10 +75,12 @@ def _build_template_copy_rules(
     lines = [
         "",
         "运行时模板文案规则（CRITICAL）：",
-        "所有字段值必须是可印在图上的营销短文案，禁止填写拍摄角度/使用场景指导/目标用户等创意元数据。",
-        "有文案字段的槽位：每个 text/list 字段都必须有实质内容，不得留空。",
+        "必须全部写出可印在图上的营销短文案（利益点/规格信任/行动指令），利于转化。",
+        "禁止填写拍摄角度/目标用户/光影指导等创意元数据；允许场景短标签、步骤句、材质 callout。",
+        "有文案字段的槽位：每个 text/list 字段都必须有实质内容，不得留空；禁止因缺编号留空。",
+        "创意描述若已有小景/细节/步骤编号则同序对齐；若无编号，仍须从商品事实与视觉身份自拟对应条数。",
         "fields 为空的槽位（如 white_bg）：无需填充。",
-        "list 类型至少 2 项；信息图类建议 3–4 项。",
+        "list 类型至少 2 项；信息图类建议 3–4 项（材质 craft_details=4、用途 use_cases=4、步骤=3）。",
         "template_inputs_zh：slots 内每个 text/list/select 字段，凡 template_inputs 非空，须有对应 field_key 的中文忠实对照。",
         "",
         "各槽位字段与填充要点：",
@@ -74,7 +89,7 @@ def _build_template_copy_rules(
         if slot.skipped:
             continue
         label = label_for_image_type(slot.image_type, generation_mode)
-        fill_hint = _TEMPLATE_COPY_FILL_HINTS.get(slot.image_type, "全部填满所有 text/list 字段")
+        fill_hint = _TEMPLATE_COPY_FILL_HINTS.get(slot.image_type, "必须全部填满所有 text/list 字段")
         lines.append(f"- {slot.image_type}（{label}）template_id={slot.template_id}")
         lines.append(f"  填充要点：{fill_hint}")
         for field in slot.fields:
@@ -109,6 +124,39 @@ def _warn_empty_copy_fields(
             )
 
 
+def _incomplete_fill_errors(
+    inputs_map: Dict[str, Dict[str, Any]],
+    slot_contexts: List[SlotFormContext],
+) -> List[str]:
+    """Return errors when marketing copy slots are missing or have empty text/list fields."""
+    errors: List[str] = []
+    for slot in slot_contexts:
+        if slot.skipped or slot.image_type == "white_bg" or not slot.fields:
+            continue
+        slot_inputs = inputs_map.get(slot.image_type)
+        if not isinstance(slot_inputs, dict):
+            errors.append(f"「{slot.slot_label}」缺少模板文案输出，必须全部填写营销短文案")
+            continue
+        empty_labels: List[str] = []
+        for field in slot.fields:
+            if field.type not in ("text", "list"):
+                continue
+            if _field_is_empty(slot_inputs.get(field.key)):
+                empty_labels.append(field.label or field.key)
+        if empty_labels:
+            errors.append(
+                f"「{slot.slot_label}」以下营销文案字段为空，必须填满：{', '.join(empty_labels)}"
+            )
+    return errors
+
+
+def _fill_is_incomplete(
+    inputs_map: Dict[str, Dict[str, Any]],
+    slot_contexts: List[SlotFormContext],
+) -> bool:
+    return bool(_incomplete_fill_errors(inputs_map, slot_contexts))
+
+
 def _warn_missing_zh_hints(
     inputs_map: Dict[str, Dict[str, Any]],
     slot_contexts: List[SlotFormContext],
@@ -140,7 +188,9 @@ def _warn_missing_zh_hints(
 def _build_system_message(marketplace_display_name: str, language_name: str) -> str:
     return (
         f"你是资深跨境电商 Amazon 商品图策划专家，专注{marketplace_display_name}主图与副图的 on-image 文案与信息架构。"
-        f"图上文案必须使用{language_name}。只输出合法 JSON。"
+        f"图上文案必须使用{language_name}。"
+        "必须为每个带 text/list 字段的槽输出完整营销短文案 JSON，禁止因缺创意编号而留空。"
+        "只输出合法 JSON。"
     )
 
 
@@ -310,11 +360,21 @@ class TemplateFormFillTool:
             warnings,
         )
 
-        if errors and inputs_map:
+        incomplete_errors = _incomplete_fill_errors(inputs_map, slot_contexts)
+        if incomplete_errors:
+            for msg in incomplete_errors:
+                if msg not in errors:
+                    errors.append(msg)
+
+        should_retry = bool(errors)
+        if should_retry:
+            retry_problems = list(errors)
             retry_content = (
                 f"{user_content}\n\n"
-                f"上次输出存在以下问题，请修正后重新输出完整 template_inputs JSON：\n"
-                + "\n".join(f"- {e}" for e in errors)
+                "上次输出不完整。CRITICAL：必须根据商品信息与创意规划，为每个带字段槽"
+                "全部写出可印在图上的营销短文案；禁止因缺编号留空。请修正后重新输出完整 "
+                "template_inputs 与 template_inputs_zh JSON：\n"
+                + "\n".join(f"- {e}" for e in retry_problems)
             )
             try:
                 parsed = self._call_llm(retry_content, system_message, temperature=0.3)
@@ -338,6 +398,13 @@ class TemplateFormFillTool:
                         marketplace.language_code,
                         warnings,
                     )
+                    incomplete_errors = _incomplete_fill_errors(inputs_map, slot_contexts)
+                    if incomplete_errors:
+                        for msg in incomplete_errors:
+                            if msg not in errors:
+                                errors.append(msg)
+                else:
+                    errors.append("重试输出缺少 template_inputs 对象。")
             except Exception as exc:
                 logger.warning("Template form fill retry failed: %s", exc)
                 warnings.append(f"重试填充失败：{exc}")

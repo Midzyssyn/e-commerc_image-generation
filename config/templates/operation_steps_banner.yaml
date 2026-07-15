@@ -38,35 +38,52 @@ prompt_template: |
 
   Layout Requirements:
 
-  Use a structured horizontal infographic layout communicating product operation steps.
+  Use a structured horizontal infographic layout communicating ONLY the essential
+  product operation steps for one complete normal use.
 
   Divide the composition into three functional regions:
 
   1. MAIN PRODUCT ZONE (LEFT): product in ready-to-use state as visual anchor.
 
-  2. OPERATION STEPS ZONE (CENTER): three or four sequential steps in horizontal flow with directional arrows.
+  2. OPERATION STEPS ZONE (CENTER): exactly THREE sequential key steps in horizontal flow
+     with directional arrows. Omit prep/cleanup/trivial steps.
 
   3. DETAIL ZONE (RIGHT): optional close-up views highlighting key interaction points.
 
+  TEXT IN BOXES (CRITICAL):
+  - Every on-image string (steps title, each step label, usage note) MUST sit inside its own
+    dedicated caption panel / text box (light solid plate, rounded or square, with padding).
+  - Do NOT float bare text, outline-only text, or text over products, hands, or busy illustrations.
+  - Step labels go in fixed caption boxes under or beside each step illustration.
+  - Usage note goes in a separate bottom strip text box when provided.
+
+  STEP ILLUSTRATION DETAIL (CRITICAL):
+  - Match the count of Operation Steps items (must be exactly 3).
+  - Each step panel shows a clear, unambiguous action: product part being touched,
+    hand orientation, motion direction, and post-action state.
+  - Do NOT invent extra steps beyond the three supplied labels.
+  - Creative-plan description defines detailed action mechanics; reference images lock
+    product appearance only — do NOT copy reference photo poses as the step script.
+
   COPY-DEPENDENT LAYOUT (CRITICAL):
   - When ALL template copy fields are empty: render clean product photography ONLY.
-    Do NOT add step panels, arrows, label zones, or any infographic UI chrome.
-  - When copy fields are provided: render the supplied text verbatim on step labels and note strip.
+    Do NOT add step panels, arrows, label zones, text boxes, or any infographic UI chrome.
+  - When copy fields are provided: render the supplied text verbatim inside the text boxes.
 
   --------------------------------------------------
 
   OPERATION STEPS ZONE RULES:
 
   When operation_steps are provided:
-  - Divide into sequential steps matching the supplied list
-  - Each step includes a visual illustration and label with supplied text verbatim
-  - Use clear directional flow arrows between steps
+  - Exactly three sequential key steps matching the supplied list order
+  - Each step: visual illustration + caption text box with supplied text verbatim
+  - Clear directional flow arrows between steps
 
   --------------------------------------------------
 
   BOTTOM NOTE STRIP:
 
-  When usage_note is provided, add a bottom strip displaying that text verbatim.
+  When usage_note is provided, add a bottom strip text box displaying that text verbatim.
 
   --------------------------------------------------
 
@@ -75,7 +92,7 @@ prompt_template: |
   - Clear instructional e-commerce infographic style
   - Clean neutral background
   - Even studio lighting for readability
-  - Action-oriented step illustrations
+  - Action-oriented step illustrations with readable caption panels
 
   --------------------------------------------------
 
@@ -85,11 +102,11 @@ prompt_template: |
 
   All meaning must come from external systems:
   - Product Analysis Layer (defines operation sequence)
-  - Scene Generator (defines visual representation of steps)
+  - Creative Plan Layer (defines detailed per-step actions via description)
   - Style Layer (defines lighting and tone)
   - User Input Layer (defines title and step text)
 
   This template only defines:
   → step-by-step instruction layout
-  → operation flow structure
+  → three key steps + text-box caption structure
   → information architecture

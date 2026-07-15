@@ -7,7 +7,7 @@ the standard OpenAI Embeddings API.
 from __future__ import annotations
 
 import os
-from typing import Any, List, Optional
+from typing import Any, Dict, List, Optional
 
 from src.libs.embedding.base_embedding import BaseEmbedding
 
@@ -142,43 +142,57 @@ class OpenAIEmbedding(BaseEmbedding):
             client_kwargs["default_headers"] = {"api-key": self.api_key}
         
         client = OpenAI(**client_kwargs)
-        
-        # Prepare API call parameters
-        api_params = {
+
+        # Bailian text-embedding-v3/v4: max 10 inputs per request
+        max_batch = 10 if self.model.startswith("text-embedding-v") else len(texts)
+        embeddings: List[List[float]] = []
+        for start in range(0, len(texts), max_batch):
+            batch = texts[start : start + max_batch]
+            embeddings.extend(self._embed_batch(client, batch, **kwargs))
+
+        if len(embeddings) != len(texts):
+            raise OpenAIEmbeddingError(
+                f"Output length mismatch: expected {len(texts)}, got {len(embeddings)}"
+            )
+
+        return embeddings
+
+    def _embed_batch(
+        self,
+        client: Any,
+        texts: List[str],
+        **kwargs: Any,
+    ) -> List[List[float]]:
+        """Call embeddings.create once for a single batch of texts."""
+        api_params: Dict[str, Any] = {
             "input": texts,
             "model": self.model,
         }
-        
-        # Add dimensions if specified (only for text-embedding-3-* models)
-        # text-embedding-ada-002 does NOT support the dimensions parameter
+
+        # dimensions: OpenAI text-embedding-3-* and Bailian text-embedding-v3/v4
         dimensions = kwargs.get("dimensions", self.dimensions)
-        if dimensions is not None and self.model.startswith("text-embedding-3"):
+        model_lower = self.model.lower()
+        supports_dimensions = model_lower.startswith("text-embedding-3") or (
+            model_lower.startswith("text-embedding-v")
+            and not model_lower.startswith("text-embedding-v1")
+            and not model_lower.startswith("text-embedding-v2")
+        )
+        if dimensions is not None and supports_dimensions:
             api_params["dimensions"] = dimensions
-        
-        # Call OpenAI API
+
         try:
             response = client.embeddings.create(**api_params)
         except Exception as e:
             raise OpenAIEmbeddingError(
                 f"OpenAI Embeddings API call failed: {e}"
             ) from e
-        
-        # Extract embeddings from response
-        # Response format: response.data is a list of objects with .embedding attribute
+
         try:
-            embeddings = [item.embedding for item in response.data]
+            return [item.embedding for item in response.data]
         except (AttributeError, KeyError) as e:
             raise OpenAIEmbeddingError(
                 f"Failed to parse OpenAI Embeddings API response: {e}"
             ) from e
-        
-        # Verify output matches input length
-        if len(embeddings) != len(texts):
-            raise OpenAIEmbeddingError(
-                f"Output length mismatch: expected {len(texts)}, got {len(embeddings)}"
-            )
-        
-        return embeddings
     
     def get_dimension(self) -> Optional[int]:
         """Get the embedding dimension for the configured model.
@@ -199,6 +213,8 @@ class OpenAIEmbedding(BaseEmbedding):
             "text-embedding-3-small": 1536,
             "text-embedding-3-large": 3072,
             "text-embedding-ada-002": 1536,
+            "text-embedding-v3": 1024,
+            "text-embedding-v4": 1024,
         }
         
         return model_dimensions.get(self.model)

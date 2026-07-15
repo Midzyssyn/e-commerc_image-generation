@@ -7,7 +7,11 @@ from unittest.mock import MagicMock
 import pytest
 
 from src.listing.image_generation.dto import ProductInfo, StyleProfile
-from src.listing.image_generation.product_analysis_tool import ProductAnalysisTool
+from src.listing.image_generation.product_analysis_tool import (
+    ProductAnalysisTool,
+    _IMAGE_TYPE_CREATIVE_FOCUS,
+    _build_image_type_rules,
+)
 
 
 @pytest.fixture
@@ -155,3 +159,62 @@ class TestProductAnalysisToolUserContent:
         item = next(i for i in plan_items if i.image_type == "aplus_selling_points")
         assert "970" not in item.description
         assert "产品居中" in item.description
+
+
+class TestProductPurposeImageTypeRules:
+    def test_purpose_focus_requires_numbered_vignettes_with_action(self) -> None:
+        focus = _IMAGE_TYPE_CREATIVE_FOCUS["product_purpose"]
+        assert isinstance(focus, str)
+        assert "小景1" in focus
+        assert "小景4" in focus
+        assert "正在对产品做什么" in focus
+        assert "参考图" in focus
+        assert "仅本类型" in focus
+
+    def test_build_image_type_rules_scopes_purpose_not_white_bg_no_people(self) -> None:
+        rules = _build_image_type_rules("main_image")
+        assert "product_purpose" in rules
+        assert "小景1–4" in rules or "小景1-4" in rules or "固定写编号小景1–4" in rules
+        assert "white_bg 人物写「无」" in rules
+        # Global creative_planning body is not rewritten; purpose line must not apply to white_bg vignette script
+        assert "勿把参考图场景当必须复刻剧本" in _IMAGE_TYPE_CREATIVE_FOCUS["product_purpose"]
+
+
+class TestOperationStepsImageTypeRules:
+    def test_steps_focus_requires_three_detailed_actions(self) -> None:
+        focus = _IMAGE_TYPE_CREATIVE_FOCUS["operation_steps"]
+        assert isinstance(focus, str)
+        assert "步骤1" in focus
+        assert "步骤3" in focus
+        assert "部位" in focus
+        assert "文本框" in focus
+        assert "仅本类型" in focus
+
+    def test_steps_layout_requires_text_boxes(self) -> None:
+        from src.listing.image_generation.layout_dsl_loader import get_layout_asset
+
+        layout = get_layout_asset("step_by_step_instruction")
+        text = f"{layout.prompt_fragment}\n{layout.prompt_fragment_zh}"
+        assert "text box" in text.lower() or "caption panel" in text.lower()
+        assert "文本框" in text
+        assert "exactly THREE" in layout.prompt_fragment or "正好 3" in layout.prompt_fragment_zh
+
+
+class TestProductMaterialImageTypeRules:
+    def test_material_focus_requires_four_unique_details(self) -> None:
+        focus = _IMAGE_TYPE_CREATIVE_FOCUS["product_material"]
+        assert isinstance(focus, str)
+        assert "细节1" in focus
+        assert "细节4" in focus
+        assert "互不重复" in focus or "同义重复" in focus
+        assert "锚定部位" in focus
+        assert "仅本类型" in focus
+
+    def test_material_layout_requires_unique_callouts(self) -> None:
+        from src.listing.image_generation.layout_dsl_loader import get_layout_asset
+
+        layout = get_layout_asset("material_closeup_breakdown")
+        text = f"{layout.prompt_fragment}\n{layout.prompt_fragment_zh}"
+        assert "mutually distinct" in layout.prompt_fragment.lower() or "UNIQUE" in layout.prompt_fragment
+        assert "互不重复" in text
+        assert "exactly FOUR" in layout.prompt_fragment or "正好 4" in layout.prompt_fragment_zh

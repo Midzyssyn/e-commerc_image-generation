@@ -1,7 +1,7 @@
 asset_id: step_by_step_instruction
 asset_type: layout
 display_name: 分步操作说明
-version: '1.0'
+version: '1.1'
 source: builtin
 image_types:
 - operation_steps
@@ -15,7 +15,7 @@ rules:
 prompt_fragment: 'Layout Requirements:
 
 
-  Use a structured horizontal infographic layout communicating product operation steps.
+  Use a structured horizontal infographic layout communicating ONLY the essential product operation steps.
 
 
   Divide the composition into three functional regions:
@@ -24,22 +24,27 @@ prompt_fragment: 'Layout Requirements:
   1. MAIN PRODUCT ZONE (LEFT): show the product in its ready-to-use state as visual anchor.
 
 
-  2. OPERATION STEPS ZONE (CENTER): present exactly three or four sequential operation steps in horizontal flow.
+  2. OPERATION STEPS ZONE (CENTER): present exactly THREE sequential key operation steps in horizontal flow.
 
 
   Each step must include:
 
-  - a visual illustration of the user action
+  - a detailed visual illustration of the user action (product part, hand orientation, motion, result state)
 
   - clear directional flow arrows between steps
 
-  - an optional empty label zone beneath (blank unless user copy is provided)
+  - a dedicated caption text box / label plate beneath or beside the illustration
+
+     (light solid panel with padding — never bare floating text over the illustration)
 
 
   3. DETAIL ZONE (RIGHT): optional circular close-up views highlighting key interaction points.
 
 
-  Add an optional bottom note strip for safety or usage tips (blank unless user copy provided).
+  Add an optional bottom note strip as its own text box for safety or usage tips (blank unless user copy provided).
+
+
+  Omit prep/cleanup/trivial steps; show only the three key actions for one complete normal use.
 
 
   Do NOT render step numbers, action labels, or notes unless provided via user template form inputs.
@@ -48,6 +53,8 @@ prompt_fragment: 'Layout Requirements:
   ON-IMAGE TEXT POLICY (CRITICAL):
 
   - Render on-image text ONLY when the exact string is provided via user template form inputs.
+
+  - Every rendered string MUST sit inside a caption panel / text box; never over products or hands.
 
   - If a copy field is empty or not provided, leave the corresponding text zone completely blank.
 
@@ -63,19 +70,27 @@ prompt_fragment: 'Layout Requirements:
 
   - Even studio lighting for readability
 
-  - Action-oriented step illustrations'
+  - Action-oriented step illustrations with readable caption panels'
 prompt_fragment_zh: '布局要求：
 
 
-  横版分步操作说明信息图，三区域：左侧产品就绪态主视觉、中部 3–4 步横向操作流程（含箭头与可选空白标签区）、右侧可选交互细节放大列。
+  横版分步操作说明信息图，三区域：左侧产品就绪态主视觉、中部正好 3 个关键步骤横向流程（含箭头）、右侧可选交互细节放大列。
 
 
-  底部可选注意事项条；无用户文案时不渲染步骤编号、动作说明或提示文字。
+  每步须含：细节动作插画（部位、手/朝向、动作方向、完成后状态）+ 插画下方或旁侧独立文本框/标签板（浅色底板与边距）；禁止文字漂浮在产品或手上。
+
+
+  底部注意事项为独立文本条框；只展示完成一次正常使用的 3 个关键动作，省略准备/清理等次要步骤。
+
+
+  无用户文案时不渲染步骤编号、动作说明或提示文字。
 
 
   ON-IMAGE 文案策略（关键）：
 
   - 仅当用户通过模板表单输入提供了确切字符串时，才渲染画面上的文字。
+
+  - 所有渲染文字必须落在文本框/标签板内，禁止盖住产品或手部。
 
   - 若文案字段为空或未提供，对应文字区域必须完全留白。
 
