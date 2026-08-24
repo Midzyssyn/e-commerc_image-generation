@@ -1,4 +1,4 @@
-# Listing / Image Generation API
+#Image Generation API
 
 主路径：**React (`frontend/`) → FastAPI (`backend/`) → `backend/app/domain/`**。
 
