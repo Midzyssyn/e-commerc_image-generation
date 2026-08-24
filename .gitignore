@@ -111,6 +111,7 @@ frontend/dist/
 # Secrets
 .env.local
 .env.*.local
+*.key
 secrets.yaml
 nonexistent_traces.jsonl/
 
