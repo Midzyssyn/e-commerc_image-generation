@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from src.listing.image_generation.dto import DEFAULT_IMAGE_TYPES
-from src.listing.image_generation.mode_registry import (
+from backend.app.domain.image_generation.dto import DEFAULT_IMAGE_TYPES
+from backend.app.domain.image_generation.mode_registry import (
     APLUS_IMAGE_TYPES,
     creative_prompt_path_for_mode,
     defaults_yaml_for_mode,
@@ -13,8 +13,8 @@ from src.listing.image_generation.mode_registry import (
     normalize_generation_mode,
     output_collection_for_mode,
 )
-from src.listing.image_generation.slot_dimensions import default_dimensions_for_type
-from src.listing.image_generation.template_loader import (
+from backend.app.domain.image_generation.slot_dimensions import default_dimensions_for_type
+from backend.app.domain.image_generation.template_loader import (
     get_default_template_id,
     list_templates,
 )
@@ -42,7 +42,7 @@ def test_aplus_labels_and_output_collection():
 
 def test_aplus_slot_dimensions():
     width, height = default_dimensions_for_type("aplus_selling_points")
-    assert (width, height) == (970, 600)
+    assert (width, height) == (1464, 600)
 
 
 def test_aplus_templates_registered():
@@ -56,7 +56,7 @@ def test_main_image_templates_unchanged():
 
 
 def test_images_per_type_for_mode():
-    from src.listing.image_generation.dto import IMAGES_PER_TYPE
+    from backend.app.domain.image_generation.dto import IMAGES_PER_TYPE
 
     assert images_per_type_for_mode("main_image") == IMAGES_PER_TYPE
     assert images_per_type_for_mode("aplus") == 2

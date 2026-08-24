@@ -97,6 +97,14 @@ logs/
 *.log
 traces.jsonl
 
+# Frontend
+frontend/node_modules/
+frontend/dist/
+
+# Keep backend private helpers (root lib/ is ignored for packaging)
+!backend/app/lib/
+!backend/app/lib/**
+
 # Auto-coder skill cache
 .github/skills/auto-coder/.spec_hash
 
@@ -105,3 +113,6 @@ traces.jsonl
 .env.*.local
 secrets.yaml
 nonexistent_traces.jsonl/
+
+# Local temp extraction / comparison artifacts
+.tmp_*

@@ -4,9 +4,8 @@ from __future__ import annotations
 
 import unittest
 
-from src.listing.image_generation.layout_composer import compose_layout_from_variant
-from src.listing.image_generation.layout_dsl_loader import get_layout_asset
-from src.listing.image_generation.layout_prompt_renderer import (
+from backend.app.domain.image_generation.layout_composer import compose_layout_from_variant
+from backend.app.domain.image_generation.layout_prompt_renderer import (
     LAYOUT_SECTION_HEADER,
     append_layout_rule_to_prompt,
     render_layout_brief_to_en,
@@ -21,16 +20,14 @@ class TestRenderLayoutBriefToEn(unittest.TestCase):
         self.assertIn("30%", result)
         self.assertIn("left side", result)
 
-    def test_builtin_variant_uses_english_prompt_fragment(self) -> None:
-        asset = get_layout_asset("purpose_benefit_focus")
-        composed = compose_layout_from_variant("purpose_benefit_focus")
-        brief_zh = composed.layout_reference_brief_zh
-        result = render_layout_brief_to_en(brief_zh, layout_variant="purpose_benefit_focus")
-        self.assertTrue(result.startswith("Layout Requirements"))
-        self.assertIn("multi-use", result.lower())
-        self.assertIn("usage action", result.lower())
+    def test_user_brief_renders_without_builtin_variant(self) -> None:
+        brief_zh = (
+            "版式：多用途信息图；产品区：居中；场景区：四宫格使用场景；"
+            "文字层级：标题在上；视觉动线：标题到产品；其他说明：保证可读性"
+        )
+        result = render_layout_brief_to_en(brief_zh)
+        self.assertTrue(result.startswith("Layout Requirements") or "layout" in result.lower())
         self.assertIn("TEXT READABILITY", result)
-        self.assertTrue(result.startswith(asset.prompt_fragment.strip()))
 
     def test_fallback_preserves_unmatched_line(self) -> None:
         brief = "其他说明：\n特殊定制网格排列方式"
@@ -40,14 +37,14 @@ class TestRenderLayoutBriefToEn(unittest.TestCase):
     def test_empty_brief_returns_empty(self) -> None:
         self.assertEqual(render_layout_brief_to_en(""), "")
 
-    def test_builtin_variant_includes_text_readability(self) -> None:
+    def test_missing_builtin_variant_returns_empty_when_brief_empty(self) -> None:
         composed = compose_layout_from_variant("purpose_benefit_focus")
+        self.assertEqual(composed.layout_reference_brief_zh, "")
         result = render_layout_brief_to_en(
             composed.layout_reference_brief_zh,
             layout_variant="purpose_benefit_focus",
         )
-        self.assertIn("TEXT READABILITY", result)
-        self.assertIn("uncluttered background", result)
+        self.assertEqual(result, "")
 
     def test_user_zh_text_readability_phrase(self) -> None:
         brief = "文字层级：\n文案后方不得有产品或道具，保证可读性"

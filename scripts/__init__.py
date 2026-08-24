@@ -1,4 +1,1 @@
-"""Scripts module for Modular RAG MCP Server.
-
-This module contains command-line utilities for various operations.
-"""
+"""Scripts module for product image generation utilities."""

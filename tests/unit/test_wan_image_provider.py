@@ -7,8 +7,8 @@ from unittest.mock import MagicMock, patch
 import httpx
 import pytest
 
-from src.listing.image_generation.providers.image_provider_factory import ImageProviderFactory
-from src.listing.image_generation.providers.wan_image_provider import (
+from backend.app.domain.image_generation.providers.image_provider_factory import ImageProviderFactory
+from backend.app.domain.image_generation.providers.wan_image_provider import (
     WanImageProvider,
     WanImageProviderError,
     resolve_wan_size,

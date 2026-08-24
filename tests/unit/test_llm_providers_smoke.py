@@ -12,7 +12,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from src.libs.llm import (
+from backend.app.domain.shared.llm import (
     AzureLLM,
     AzureLLMError,
     BaseLLM,
@@ -415,6 +415,87 @@ class TestDeepSeekLLM:
             
             with pytest.raises(DeepSeekLLMError, match="API error"):
                 llm.chat([Message(role="user", content="Hello")])
+
+    def test_chat_thinking_disabled_in_payload(self):
+        """thinking_disabled=True should send thinking.type=disabled."""
+        settings = MockSettings()
+        llm = DeepSeekLLM(settings, api_key="test-key")
+
+        with patch("httpx.Client") as mock_client:
+            mock_post = mock_client.return_value.__enter__.return_value.post
+            mock_post.return_value = make_mock_response("{}", "deepseek-v4-flash")
+
+            llm.chat(
+                [Message(role="user", content="Return JSON")],
+                thinking_disabled=True,
+                max_tokens=8192,
+                response_format={"type": "json_object"},
+            )
+
+            payload = mock_post.call_args.kwargs["json"]
+            assert payload["thinking"] == {"type": "disabled"}
+            assert payload["max_tokens"] == 8192
+            assert payload["response_format"] == {"type": "json_object"}
+
+    def test_chat_thinking_disabled_by_default(self):
+        """Default chat() should send thinking.type=disabled for V4 budget safety."""
+        settings = MockSettings()
+        llm = DeepSeekLLM(settings, api_key="test-key")
+
+        with patch("httpx.Client") as mock_client:
+            mock_post = mock_client.return_value.__enter__.return_value.post
+            mock_post.return_value = make_mock_response("ok", "deepseek-v4-flash")
+
+            llm.chat([Message(role="user", content="Hello")])
+
+            payload = mock_post.call_args.kwargs["json"]
+            assert payload["thinking"] == {"type": "disabled"}
+
+    def test_chat_thinking_enabled_omits_payload_key(self):
+        """thinking_disabled=False should omit thinking key (API default on)."""
+        settings = MockSettings()
+        llm = DeepSeekLLM(settings, api_key="test-key")
+
+        with patch("httpx.Client") as mock_client:
+            mock_post = mock_client.return_value.__enter__.return_value.post
+            mock_post.return_value = make_mock_response("ok", "deepseek-v4-flash")
+
+            llm.chat(
+                [Message(role="user", content="Hello")],
+                thinking_disabled=False,
+            )
+
+            payload = mock_post.call_args.kwargs["json"]
+            assert "thinking" not in payload
+
+    def test_chat_empty_content_with_reasoning_raises(self):
+        """Empty content with reasoning_content should raise a diagnostic error."""
+        settings = MockSettings()
+        llm = DeepSeekLLM(settings, api_key="test-key")
+
+        empty_resp = MagicMock()
+        empty_resp.status_code = 200
+        empty_resp.json.return_value = {
+            "choices": [
+                {
+                    "message": {
+                        "content": "",
+                        "reasoning_content": "thinking about layout...",
+                    },
+                    "finish_reason": "length",
+                }
+            ],
+            "model": "deepseek-v4-flash",
+            "usage": {},
+        }
+
+        with patch("httpx.Client") as mock_client:
+            mock_client.return_value.__enter__.return_value.post.return_value = empty_resp
+            with pytest.raises(DeepSeekLLMError, match="空 content.*thinking"):
+                llm.chat(
+                    [Message(role="user", content="Hello")],
+                    thinking_disabled=False,
+                )
 
 
 # -----------------------------------------------------------------------------

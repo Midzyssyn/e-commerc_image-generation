@@ -23,10 +23,19 @@ providers:
       size_param_format: "WxH"
       supports_multi_reference: true
       supports_edit_endpoint: true
+    gpt_image_native:
+      models:
+        - "gpt-image-*"
+      min_pixels: 655360
+      max_pixels: 8294400
+      max_side: 3840
+      align_step: 16
+      size_param_format: "WxH"
+      supports_multi_reference: true
+      supports_edit_endpoint: true
     dalle:
       models:
         - "dall-e-*"
-        - "gpt-image-*"
       min_pixels: 1048576
       max_pixels: 4194304
       max_side: 1792

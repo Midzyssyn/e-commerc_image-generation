@@ -7,16 +7,16 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from src.libs.llm.base_llm import ChatResponse
-from src.listing.image_generation.bulk_form_parser import SlotFormContext, build_slot_form_contexts
-from src.listing.image_generation.dto import (
+from backend.app.domain.shared.llm.base_llm import ChatResponse
+from backend.app.domain.image_generation.bulk_form_parser import SlotFormContext, build_slot_form_contexts
+from backend.app.domain.image_generation.dto import (
     CreativePlanningResult,
     DEFAULT_IMAGE_TYPES,
     ImagePlanItem,
     ProductAnalysis,
     ProductImageRequest,
 )
-from src.listing.image_generation.template_form_fill_tool import (
+from backend.app.domain.image_generation.template_form_fill_tool import (
     TemplateFormFillTool,
     _build_template_copy_rules,
     _fill_is_incomplete,
@@ -24,7 +24,14 @@ from src.listing.image_generation.template_form_fill_tool import (
     _warn_empty_copy_fields,
     _warn_missing_zh_hints,
 )
-from src.listing.image_generation.template_loader import get_default_template_id, get_template
+from backend.app.domain.image_generation.template_copy_rules import (
+    SCHEMA_KEY_INPUTS,
+    SCHEMA_KEY_INPUTS_ZH,
+    list_bound_for,
+    list_count_errors,
+    missing_zh_errors,
+)
+from backend.app.domain.image_generation.template_loader import get_default_template_id, get_template
 
 
 def _slot_for_image_type(image_type: str, generation_mode: str | None = None) -> SlotFormContext:
@@ -186,6 +193,9 @@ class TestTemplateFormFillTool:
         )
 
         assert "运行时模板文案规则" in content
+        assert "唯一输出契约" in content
+        assert SCHEMA_KEY_INPUTS in content
+        assert "运行时 list 条数硬约束" in content
         assert "white_bg（白底图）" in content
         assert "无需填充" in content
         assert "shooting_angle（拍摄角度" not in content
@@ -439,7 +449,11 @@ class TestTemplateFormFillTool:
                     "aplus_selling_points": {
                         "headline": "Built for Daily Performance",
                         "subheadline": "Stay hot all day",
-                        "selling_points": ["Leak-proof lid", "12-hour heat retention"],
+                        "selling_points": [
+                            "Leak-proof lid",
+                            "12-hour heat retention",
+                            "Easy-clean design",
+                        ],
                     }
                 }
             }
@@ -479,6 +493,115 @@ class TestTemplateFormFillTool:
         assert "必须全部写出" in rules
         assert "禁止因缺编号留空" in rules
         assert "自拟对应条数" in rules
+        assert "唯一输出契约" in rules
+        assert "运行时 list 条数硬约束" in rules
+        assert "craft_details 正好 4 项" in rules or "craft_details" in rules
+
+    def test_list_count_errors_for_craft_details(self) -> None:
+        slot = _slot_for_image_type("product_material")
+        inputs_map = {
+            "product_material": {
+                "material_name": "316 Stainless Steel",
+                "texture_focus": "Brushed matte",
+                "craft_details": ["A", "B"],
+                "summary_text": "Durable build",
+            }
+        }
+        errors = list_count_errors(inputs_map, [slot])
+        assert errors
+        assert any("正好 4 项" in e for e in errors)
+        assert list_bound_for("product_material", "craft_details") == (4, 4)
+
+    def test_run_retries_when_list_count_invalid(
+        self,
+        mock_settings,
+        planning_result: CreativePlanningResult,
+        product_request: ProductImageRequest,
+    ) -> None:
+        incomplete = {
+            "template_inputs": {
+                "product_material": {
+                    "material_name": "316 Stainless Steel",
+                    "texture_focus": "Brushed matte finish",
+                    "craft_details": ["Sidewall grain", "Weld seam"],
+                    "summary_text": "Premium materials for lasting durability",
+                }
+            },
+            "template_inputs_zh": {
+                "product_material": {
+                    "material_name": "316不锈钢",
+                    "texture_focus": "拉丝哑光",
+                    "craft_details": "侧壁纹理，焊接缝",
+                    "summary_text": "经久耐用",
+                }
+            },
+        }
+        complete = {
+            "template_inputs": {
+                "product_material": _non_white_bg_fill("product_material"),
+            },
+            "template_inputs_zh": {
+                "product_material": {
+                    "material_name": "316不锈钢",
+                    "texture_focus": "拉丝哑光表面",
+                    "craft_details": "侧壁拉丝，精密焊缝，硅胶盖封，粉末涂层底座",
+                    "summary_text": "优质材料经久耐用",
+                }
+            },
+        }
+        mock_llm = MagicMock()
+        mock_llm.chat.side_effect = [
+            ChatResponse(content=json.dumps(incomplete), model="test-llm"),
+            ChatResponse(content=json.dumps(complete), model="test-llm"),
+        ]
+
+        tool = TemplateFormFillTool(settings=mock_settings, llm=mock_llm)
+        result = tool.run(
+            product_request,
+            planning_result,
+            [_slot_for_image_type("product_material")],
+        )
+
+        assert mock_llm.chat.call_count == 2
+        assert not result.errors
+        assert len(result.inputs_map["product_material"]["craft_details"]) == 4
+        retry_user = mock_llm.chat.call_args_list[1].args[0][1].content
+        assert "正好 4 项" in retry_user or "须正好 4 项" in retry_user
+        assert SCHEMA_KEY_INPUTS_ZH in retry_user
+
+    def test_missing_zh_triggers_retry_but_stays_warning(
+        self,
+        mock_settings,
+        planning_result: CreativePlanningResult,
+        product_request: ProductImageRequest,
+    ) -> None:
+        payload = {
+            "template_inputs": {
+                "usage_scenario": _non_white_bg_fill("usage_scenario"),
+            }
+        }
+        mock_llm = MagicMock()
+        mock_llm.chat.return_value = ChatResponse(
+            content=json.dumps(payload), model="test-llm"
+        )
+
+        tool = TemplateFormFillTool(settings=mock_settings, llm=mock_llm)
+        result = tool.run(
+            product_request,
+            planning_result,
+            [_slot_for_image_type("usage_scenario")],
+        )
+
+        assert mock_llm.chat.call_count == 2
+        assert not result.errors
+        assert any("缺少中文对照" in w for w in result.warnings)
+        zh_retry_msgs = missing_zh_errors(
+            result.inputs_map,
+            [_slot_for_image_type("usage_scenario")],
+            result.zh_hints_map,
+            "en",
+        )
+        assert zh_retry_msgs
 
     def test_prompt_requires_marketing_and_no_empty_for_missing_numbers(self) -> None:
         from pathlib import Path
@@ -487,6 +610,11 @@ class TestTemplateFormFillTool:
         assert "禁止因缺编号" in prompt or "禁止因为创意描述缺少" in prompt
         assert "必须填满" in prompt or "必须全部" in prompt
         assert "利于转化" in prompt
+        assert "唯一输出契约" in prompt
+        assert SCHEMA_KEY_INPUTS in prompt
+        assert SCHEMA_KEY_INPUTS_ZH in prompt
+        assert "正例" in prompt
+        assert "反例" in prompt
 
     def test_run_retries_when_empty_template_inputs(
         self,
@@ -556,7 +684,7 @@ class TestTemplateFormFillTool:
 
     def test_uses_llm_factory_when_llm_not_injected(self, mock_settings) -> None:
         with patch(
-            "src.listing.image_generation.template_form_fill_tool.LLMFactory.create"
+            "backend.app.domain.image_generation.template_form_fill_tool.LLMFactory.create"
         ) as mock_create:
             mock_llm = MagicMock()
             mock_llm.chat.return_value = ChatResponse(
@@ -603,7 +731,14 @@ class TestTemplateFormFillTool:
                         "feature_points": ["Auslaufsicherer Deckel", "12 Stunden warm"],
                         "attribute_specs": ["316 Edelstahl", "BPA-frei"],
                     }
-                }
+                },
+                "template_inputs_zh": {
+                    "features_attributes": {
+                        "headline": "为日常而生",
+                        "feature_points": "防漏杯盖，12小时保温",
+                        "attribute_specs": "316不锈钢，不含BPA",
+                    }
+                },
             }
         )
         mock_llm = MagicMock()
@@ -624,7 +759,7 @@ class TestTemplateFormFillTool:
         assert not result.errors
         assert result.inputs_map["features_attributes"]["headline"] == "Gebaut für den Alltag"
 
-        call_args = mock_llm.chat.call_args[0][0]
+        call_args = mock_llm.chat.call_args_list[0][0][0]
         system_message = call_args[0].content
         user_message = call_args[1].content
         assert "亚马逊德国站" in system_message
@@ -632,3 +767,4 @@ class TestTemplateFormFillTool:
         assert '"site_id": "amazon_de"' in user_message
         assert '"on_image_copy_language": "German"' in user_message
         assert "运行时模板文案规则" in user_message
+        assert "运行时 list 条数硬约束" in user_message

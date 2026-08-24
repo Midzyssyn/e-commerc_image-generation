@@ -7,68 +7,90 @@ import textwrap
 
 import pytest
 
-from src.core.settings import SettingsError, load_settings
+from backend.app.domain.shared.settings import SettingsError, load_settings
 
 
 def _write_yaml(path: Path, content: str) -> None:
     path.write_text(textwrap.dedent(content).strip() + "\n", encoding="utf-8")
 
 
+def _minimal_config(*, api_key: str = "test-key") -> str:
+    # Avoid f-strings so placeholders like ${VAR} are not interpreted.
+    return """
+    llm:
+      provider: openai
+      model: gpt-4o-mini
+      temperature: 0.0
+      max_tokens: 1024
+      api_key: "%s"
+    vision_llm:
+      enabled: true
+      provider: openai
+      model: qwen-vl-max
+      max_image_size: 2048
+      api_key: "%s"
+    observability:
+      log_level: INFO
+      trace_enabled: false
+      trace_file: ./logs/traces.jsonl
+      structured_logging: true
+    image_generation:
+      provider: gpt_image
+      model: gpt-image-2
+      size: 1024x1024
+      output_collection: product_generation
+      api_key: "%s"
+    """ % (api_key, api_key, api_key)
+
+
 def test_load_settings_success(tmp_path: Path) -> None:
+    settings_path = tmp_path / "settings.yaml"
+    _write_yaml(settings_path, _minimal_config())
+
+    settings = load_settings(settings_path)
+
+    assert settings.llm.provider == "openai"
+    assert settings.vision_llm.model == "qwen-vl-max"
+    assert settings.vision_llm.timeout == 180.0
+    assert settings.vision_llm.max_tokens is None
+    assert settings.image_generation.provider == "gpt_image"
+    assert settings.observability.log_level == "INFO"
+
+
+def test_vision_timeout_and_max_tokens_from_yaml(tmp_path: Path) -> None:
     config = """
     llm:
       provider: openai
       model: gpt-4o-mini
       temperature: 0.0
       max_tokens: 1024
-    embedding:
+      api_key: "test-key"
+    vision_llm:
+      enabled: true
       provider: openai
-      model: text-embedding-3-small
-      dimensions: 1536
-    vector_store:
-      provider: chroma
-      persist_directory: ./data/db/chroma
-      collection_name: knowledge_hub
-    retrieval:
-      dense_top_k: 20
-      sparse_top_k: 20
-      fusion_top_k: 10
-      rrf_k: 60
-    rerank:
-      enabled: false
-      provider: none
-      model: cross-encoder/ms-marco-MiniLM-L-6-v2
-      top_k: 5
-    evaluation:
-      enabled: false
-      provider: custom
-      metrics:
-        - hit_rate
-        - mrr
+      model: qwen-vl-max
+      max_image_size: 1024
+      timeout: 240
+      max_tokens: 2048
+      api_key: "test-key"
     observability:
       log_level: INFO
-      trace_enabled: true
+      trace_enabled: false
       trace_file: ./logs/traces.jsonl
       structured_logging: true
-    ingestion:
-      chunk_size: 1000
-      chunk_overlap: 200
-      splitter: recursive
-      batch_size: 100
+    image_generation:
+      provider: gpt_image
+      model: gpt-image-2
+      size: 1024x1024
+      output_collection: product_generation
+      api_key: "test-key"
     """
     settings_path = tmp_path / "settings.yaml"
     _write_yaml(settings_path, config)
-
     settings = load_settings(settings_path)
-
-    assert settings.llm.provider == "openai"
-    assert settings.embedding.dimensions == 1536
-    assert settings.vector_store.collection_name == "knowledge_hub"
-    assert settings.retrieval.rrf_k == 60
-    assert settings.rerank.provider == "none"
-    assert settings.evaluation.metrics == ["hit_rate", "mrr"]
-    assert settings.observability.log_level == "INFO"
-    assert settings.ingestion is not None
+    assert settings.vision_llm.timeout == 240.0
+    assert settings.vision_llm.max_tokens == 2048
+    assert settings.vision_llm.max_image_size == 1024
 
 
 def test_missing_required_field_raises_error(tmp_path: Path) -> None:
@@ -78,79 +100,22 @@ def test_missing_required_field_raises_error(tmp_path: Path) -> None:
       model: gpt-4o-mini
       temperature: 0.0
       max_tokens: 1024
-    embedding:
-      model: text-embedding-3-small
-      dimensions: 1536
-    vector_store:
-      provider: chroma
-      persist_directory: ./data/db/chroma
-      collection_name: knowledge_hub
-    retrieval:
-      dense_top_k: 20
-      sparse_top_k: 20
-      fusion_top_k: 10
-      rrf_k: 60
-    rerank:
-      enabled: false
-      provider: none
-      model: cross-encoder/ms-marco-MiniLM-L-6-v2
-      top_k: 5
-    evaluation:
-      enabled: false
-      provider: custom
-      metrics:
-        - hit_rate
     observability:
       log_level: INFO
-      trace_enabled: true
+      trace_enabled: false
       trace_file: ./logs/traces.jsonl
       structured_logging: true
+    image_generation:
+      provider: gpt_image
+      model: gpt-image-2
+      size: 1024x1024
+      output_collection: product_generation
     """
     settings_path = tmp_path / "settings.yaml"
     _write_yaml(settings_path, config)
 
-    with pytest.raises(SettingsError, match="embedding.provider"):
+    with pytest.raises(SettingsError, match="vision_llm"):
         load_settings(settings_path)
-
-
-def _minimal_config(*, api_key: str = "") -> str:
-    # Avoid f-strings so placeholders like ${VAR} are not interpreted.
-    return """
-    llm:
-      provider: openai
-      model: gpt-4o-mini
-      temperature: 0.0
-      max_tokens: 1024
-      api_key: "%s"
-    embedding:
-      provider: openai
-      model: text-embedding-3-small
-      dimensions: 1536
-    vector_store:
-      provider: chroma
-      persist_directory: ./data/db/chroma
-      collection_name: knowledge_hub
-    retrieval:
-      dense_top_k: 20
-      sparse_top_k: 20
-      fusion_top_k: 10
-      rrf_k: 60
-    rerank:
-      enabled: false
-      provider: none
-      model: none
-      top_k: 5
-    evaluation:
-      enabled: false
-      provider: custom
-      metrics:
-        - hit_rate
-    observability:
-      log_level: INFO
-      trace_enabled: true
-      trace_file: ./logs/traces.jsonl
-      structured_logging: true
-    """ % (api_key,)
 
 
 def test_resolve_env_placeholders(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -161,6 +126,7 @@ def test_resolve_env_placeholders(tmp_path: Path, monkeypatch: pytest.MonkeyPatc
     settings = load_settings(settings_path)
 
     assert settings.llm.api_key == "resolved-from-env"
+    assert settings.image_generation.api_key == "resolved-from-env"
 
 
 def test_missing_env_placeholder_raises(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -169,4 +135,12 @@ def test_missing_env_placeholder_raises(tmp_path: Path, monkeypatch: pytest.Monk
     _write_yaml(settings_path, _minimal_config(api_key="${TEST_MISSING_SETTINGS_KEY}"))
 
     with pytest.raises(SettingsError, match="TEST_MISSING_SETTINGS_KEY"):
+        load_settings(settings_path)
+
+
+def test_vision_placeholder_api_key_raises(tmp_path: Path) -> None:
+    settings_path = tmp_path / "settings.yaml"
+    _write_yaml(settings_path, _minimal_config(api_key="sk-xxxx"))
+
+    with pytest.raises(SettingsError, match="占位符"):
         load_settings(settings_path)

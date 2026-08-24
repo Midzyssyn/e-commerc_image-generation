@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import pytest
 
-from src.listing.image_generation.dto import ImagePlanItem, SizeProfile
-from src.listing.image_generation.size_profile_loader import (
+from backend.app.domain.image_generation.dto import ImagePlanItem, SizeProfile
+from backend.app.domain.image_generation.size_profile_loader import (
     EXPECTED_APLUS_PROFILE_COUNT,
     load_default_aplus_size_profiles,
     normalize_item_size_profiles,
@@ -15,15 +15,15 @@ from src.listing.image_generation.size_profile_loader import (
     seed_aplus_size_profiles_in_plan,
     size_profile_at_index,
 )
-from src.listing.image_generation.slot_dimensions import resolve_slot_dimensions
+from backend.app.domain.image_generation.slot_dimensions import resolve_slot_dimensions
 
 
 def test_load_default_aplus_size_profiles():
     profiles = load_default_aplus_size_profiles()
     assert len(profiles) == EXPECTED_APLUS_PROFILE_COUNT
     assert profiles[0].profile_id == "size_a"
-    assert profiles[0].width == 970
-    assert profiles[0].height == 600
+    assert profiles[0].width == 600
+    assert profiles[0].height == 450
     assert profiles[1].profile_id == "size_b"
     assert profiles[1].width == 1464
     assert profiles[1].height == 600
@@ -120,17 +120,20 @@ def test_seed_aplus_size_profiles_in_plan():
     seeded = seed_aplus_size_profiles_in_plan(plan)
     item = seeded["image_plan"][0]
     assert len(item["size_profiles"]) == 2
-    assert item["width"] == 970
+    assert item["width"] == 600
+    assert item["size_mode"] == "auto"
+    assert (item["size_profiles"][0]["width"], item["size_profiles"][0]["height"]) == (600, 450)
+    assert (item["size_profiles"][1]["width"], item["size_profiles"][1]["height"]) == (1464, 600)
 
 
-def test_normalize_corrects_only_970_square_misconfig():
+def test_normalize_corrects_only_banner_square_misconfig():
     raw = [
-        {"profile_id": "size_a", "label": "A", "width": 970, "height": 970},
+        {"profile_id": "size_a", "label": "A", "width": 600, "height": 600},
         {"profile_id": "size_b", "label": "B", "width": 1464, "height": 1464},
     ]
     profiles = parse_size_profiles(raw)
-    assert profiles[0].width == 970
-    assert profiles[0].height == 600
+    assert profiles[0].width == 600
+    assert profiles[0].height == 450
     assert profiles[1].width == 1464
     assert profiles[1].height == 1464
 
@@ -143,3 +146,47 @@ def test_normalize_preserves_independent_heights():
     profiles = parse_size_profiles(raw)
     assert profiles[0].height == 600
     assert profiles[1].height == 1464
+
+
+def test_main_auto_resolve_defaults_to_1200x1500():
+    from backend.app.domain.image_generation.image_size import resolve_slot_size_from_item
+
+    result = resolve_slot_size_from_item({"image_type": "white_bg"}, "white_bg")
+    assert result.size_mode == "auto"
+    assert (result.width, result.height) == (1200, 1500)
+    assert result.display_label == "1200×1500"
+
+
+def test_aplus_auto_resolve_defaults_to_dual_profiles():
+    from backend.app.domain.image_generation.image_size import resolve_slot_size_from_item
+
+    result = resolve_slot_size_from_item(
+        {"image_type": "aplus_selling_points"},
+        "aplus_selling_points",
+    )
+    assert result.size_mode == "auto"
+    assert len(result.size_profiles) == 2
+    assert (result.size_profiles[0].width, result.size_profiles[0].height) == (600, 450)
+    assert (result.size_profiles[1].width, result.size_profiles[1].height) == (1464, 600)
+    assert "600×450" in result.display_label
+    assert "1464×600" in result.display_label
+
+
+def test_normalize_plan_dimensions_writes_main_and_aplus_defaults():
+    from backend.app.domain.image_generation.image_size import normalize_plan_dimensions
+
+    plan = {
+        "image_plan": [
+            {"image_type": "features_attributes", "persona": "p", "scene": "s"},
+            {"image_type": "aplus_brand_story", "persona": "p", "scene": "s"},
+        ]
+    }
+    seeded = seed_aplus_size_profiles_in_plan(plan)
+    normalized = normalize_plan_dimensions(seeded)
+    main = normalized["image_plan"][0]
+    aplus = normalized["image_plan"][1]
+    assert main["size_mode"] == "auto"
+    assert (main["width"], main["height"]) == (1200, 1500)
+    assert len(aplus["size_profiles"]) == 2
+    assert (aplus["size_profiles"][0]["width"], aplus["size_profiles"][0]["height"]) == (600, 450)
+    assert (aplus["size_profiles"][1]["width"], aplus["size_profiles"][1]["height"]) == (1464, 600)

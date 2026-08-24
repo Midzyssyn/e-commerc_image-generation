@@ -19,34 +19,6 @@ fields:
     label: 核心卖点
     type: list
 
-prompt_template: |
-  Generate a premium Amazon A+ Content selling points infographic banner (horizontal A+ Content banner).
-
-  Headline:
-  {{headline}}
-
-  Subheadline:
-  {{subheadline}}
-
-  Selling Points:
-  {{selling_points}}
-
-  --------------------------------------------------
-
-  Layout Requirements:
-
-  Use a horizontal infographic layout with product at central or left C-position.
-
-  Surround product with 3–5 selling point callout zones with optional icon areas.
-
-  COPY-DEPENDENT LAYOUT (CRITICAL):
-  - When ALL copy fields are empty: render clean product photography ONLY.
-  - When copy provided: render supplied text verbatim on callout labels and headline zone.
-
-  ON-IMAGE TEXT POLICY (CRITICAL):
-  - Render on-image text ONLY when exact strings are provided via template form inputs.
-
-  VISUAL STYLE SYSTEM:
-  - Premium e-commerce A+ selling points infographic
-  - Clean minimal background, soft studio lighting
-  - Clear information hierarchy: headline > callouts > product
+# Visual/layout design comes from uploaded shop template analysis + image_type.
+# Copy is injected via fields → TemplateFormFill → build_copy_section.
+prompt_template: ""

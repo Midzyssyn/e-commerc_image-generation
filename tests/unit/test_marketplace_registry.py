@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from src.listing.image_generation.marketplace_registry import (
+from backend.app.domain.image_generation.marketplace_registry import (
     default_marketplace_site_id,
     get_marketplace,
     list_marketplaces,

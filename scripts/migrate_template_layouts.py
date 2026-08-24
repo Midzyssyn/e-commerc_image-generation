@@ -10,8 +10,8 @@ import yaml
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from src.listing.image_generation.dto import layout_variant_label  # noqa: E402
-from src.listing.image_generation.template_loader import (  # noqa: E402
+from backend.app.domain.image_generation.dto import layout_variant_label  # noqa: E402
+from backend.app.domain.image_generation.template_loader import (  # noqa: E402
     extract_fixed_layout_preview,
     list_templates,
 )

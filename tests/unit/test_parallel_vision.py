@@ -8,12 +8,13 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from src.libs.llm.base_llm import ChatResponse
-from src.listing.image_generation.image_loader import ResolvedImage
-from src.listing.image_generation.parallel_vision import (
+from backend.app.domain.shared.llm.base_llm import ChatResponse
+from backend.app.domain.image_generation.image_loader import ResolvedImage
+from backend.app.domain.image_generation.parallel_vision import (
     analyze_images_parallel,
     clamp_vlm_concurrency,
     configure_vlm_concurrency,
+    first_vlm_failure_detail,
 )
 
 
@@ -35,21 +36,32 @@ class TestClampVlmConcurrency:
         assert clamp_vlm_concurrency(99) == 10
 
 
+class TestFirstVlmFailureDetail:
+    def test_prefers_first_non_empty_error(self) -> None:
+        assert first_vlm_failure_detail([None, "boom", "other"]) == "boom"
+
+    def test_empty_content_fallback(self) -> None:
+        assert first_vlm_failure_detail([None, None]) == "模型返回空内容"
+
+
 class TestAnalyzeImagesParallel:
-    def test_empty_returns_empty_list(self) -> None:
+    def test_empty_returns_empty_lists(self) -> None:
         vision_llm = MagicMock()
-        assert analyze_images_parallel(vision_llm, [], "prompt") == []
+        assert analyze_images_parallel(vision_llm, [], "prompt") == ([], [])
         vision_llm.chat_with_image.assert_not_called()
 
     def test_single_image_no_thread_pool(self) -> None:
         vision_llm = MagicMock()
         vision_llm.chat_with_image.return_value = ChatResponse(content="note-0", model="vlm")
 
-        with patch("src.listing.image_generation.parallel_vision.ThreadPoolExecutor") as pool_cls:
-            result = analyze_images_parallel(vision_llm, [_resolved(0)], "prompt", max_concurrency=3)
+        with patch("backend.app.domain.image_generation.parallel_vision.ThreadPoolExecutor") as pool_cls:
+            notes, errors = analyze_images_parallel(
+                vision_llm, [_resolved(0)], "prompt", max_concurrency=3
+            )
 
         pool_cls.assert_not_called()
-        assert result == ["note-0"]
+        assert notes == ["note-0"]
+        assert errors == [None]
         vision_llm.chat_with_image.assert_called_once()
 
     def test_cap_one_serial_for_multiple_images(self) -> None:
@@ -59,8 +71,8 @@ class TestAnalyzeImagesParallel:
             ChatResponse(content="b", model="vlm"),
         ]
 
-        with patch("src.listing.image_generation.parallel_vision.ThreadPoolExecutor") as pool_cls:
-            result = analyze_images_parallel(
+        with patch("backend.app.domain.image_generation.parallel_vision.ThreadPoolExecutor") as pool_cls:
+            notes, errors = analyze_images_parallel(
                 vision_llm,
                 [_resolved(0), _resolved(1)],
                 "prompt",
@@ -68,7 +80,8 @@ class TestAnalyzeImagesParallel:
             )
 
         pool_cls.assert_not_called()
-        assert result == ["a", "b"]
+        assert notes == ["a", "b"]
+        assert errors == [None, None]
         assert vision_llm.chat_with_image.call_count == 2
 
     def test_preserves_order_with_parallel_calls(self) -> None:
@@ -90,13 +103,14 @@ class TestAnalyzeImagesParallel:
         vision_llm.chat_with_image.side_effect = _slow_chat
         images = [_resolved(i) for i in range(5)]
 
-        result = analyze_images_parallel(vision_llm, images, "prompt", max_concurrency=3)
+        notes, errors = analyze_images_parallel(vision_llm, images, "prompt", max_concurrency=3)
 
-        assert result == [f"note-{i}" for i in range(5)]
+        assert notes == [f"note-{i}" for i in range(5)]
+        assert errors == [None] * 5
         assert in_flight["peak"] <= 3
         assert vision_llm.chat_with_image.call_count == 5
 
-    def test_partial_failure_returns_none_slots(self) -> None:
+    def test_partial_failure_returns_none_slots_and_error(self) -> None:
         vision_llm = MagicMock()
 
         def _maybe_fail(**kwargs) -> ChatResponse:
@@ -106,16 +120,31 @@ class TestAnalyzeImagesParallel:
             return ChatResponse(content=data, model="vlm")
 
         vision_llm.chat_with_image.side_effect = _maybe_fail
-        result = analyze_images_parallel(
+        notes, errors = analyze_images_parallel(
             vision_llm,
             [_resolved(0), _resolved(1), _resolved(2)],
             "prompt",
             max_concurrency=3,
         )
 
-        assert result[0] == "img-0"
-        assert result[1] is None
-        assert result[2] == "img-2"
+        assert notes[0] == "img-0"
+        assert notes[1] is None
+        assert notes[2] == "img-2"
+        assert errors[0] is None
+        assert errors[1] == "boom"
+        assert errors[2] is None
+
+    def test_empty_content_returns_none_without_error(self) -> None:
+        vision_llm = MagicMock()
+        vision_llm.chat_with_image.return_value = ChatResponse(content="  ", model="vlm")
+
+        notes, errors = analyze_images_parallel(
+            vision_llm, [_resolved(0)], "prompt", max_concurrency=1
+        )
+
+        assert notes == [None]
+        assert errors == [None]
+        assert first_vlm_failure_detail(errors) == "模型返回空内容"
 
     def test_on_image_done_callback(self) -> None:
         vision_llm = MagicMock()

@@ -8,9 +8,9 @@ import pytest
 from pathlib import Path
 from typing import Any, Optional
 
-from src.libs.llm.base_llm import ChatResponse, Message
-from src.libs.llm.base_vision_llm import BaseVisionLLM, ImageInput
-from src.libs.llm.llm_factory import LLMFactory
+from backend.app.domain.shared.llm.base_llm import ChatResponse, Message
+from backend.app.domain.shared.llm.base_vision_llm import BaseVisionLLM, ImageInput
+from backend.app.domain.shared.llm.llm_factory import LLMFactory
 
 
 # ================================

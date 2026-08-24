@@ -5,38 +5,38 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
+import yaml
 
-from src.listing.image_generation.dto import LayoutAsset
-from src.listing.image_generation.layout_dsl_loader import (
+from backend.app.domain.image_generation.dto import LayoutAsset
+from backend.app.domain.image_generation.layout_dsl_loader import (
     get_layout_asset,
     list_builtin_layout_assets,
     list_layout_assets,
+    list_user_layout_assets,
+    migrate_legacy_layout_assets,
 )
-from src.listing.image_generation.visual_asset_storage import VisualAssetStorage
+from backend.app.domain.image_generation.visual_asset_storage import VisualAssetStorage
+from backend.app.domain.image_generation import layout_dsl_loader as layout_loader
 
 
 @pytest.fixture
 def temp_storage(tmp_path: Path) -> VisualAssetStorage:
     return VisualAssetStorage(
+        operator_id="alice",
         db_path=str(tmp_path / "visual_asset_index.db"),
-        images_root=str(tmp_path / "images"),
-        layouts_root=str(tmp_path / "layouts"),
+        images_root=str(tmp_path / "images" / "alice"),
+        layouts_root=str(tmp_path / "layouts" / "alice"),
     )
 
 
 class TestLayoutDslLoader:
-    def test_list_builtin_layout_assets(self) -> None:
+    def test_list_builtin_layout_assets_empty(self) -> None:
         assets = list_builtin_layout_assets()
-        assert len(assets) == 8
-        ids = {a.asset_id for a in assets}
-        assert "pure_white_studio" in ids
-        assert "lifestyle_scene_atmosphere" in ids
+        assert assets == []
 
-    def test_get_layout_asset(self) -> None:
-        asset = get_layout_asset("pure_white_studio")
-        assert asset.asset_id == "pure_white_studio"
-        assert asset.prompt_fragment
-        assert asset.source == "builtin"
+    def test_get_layout_asset_builtin_missing(self) -> None:
+        with pytest.raises(KeyError):
+            get_layout_asset("pure_white_studio")
 
     def test_list_layout_assets_filter_by_image_type(self) -> None:
         white_bg_assets = list_layout_assets(image_type="white_bg")
@@ -44,6 +44,10 @@ class TestLayoutDslLoader:
             not a.image_types or "white_bg" in {t.lower() for t in a.image_types}
             for a in white_bg_assets
         )
+
+    def test_list_user_without_operator_returns_empty(self) -> None:
+        assert list_user_layout_assets() == []
+        assert list_user_layout_assets("") == []
 
 
 class TestVisualAssetStorage:
@@ -73,9 +77,9 @@ class TestVisualAssetStorage:
         temp_storage.save_layout_asset(asset)
         assert temp_storage.delete_layout_asset("user_to_delete") is True
 
-    def test_cannot_delete_builtin(self, temp_storage: VisualAssetStorage) -> None:
-        with pytest.raises(ValueError, match="Cannot delete builtin"):
-            temp_storage.delete_layout_asset("pure_white_studio")
+    def test_cannot_delete_missing_builtin_style_id(self, temp_storage: VisualAssetStorage) -> None:
+        # Builtin layouts removed; missing assets return False rather than deleting.
+        assert temp_storage.delete_layout_asset("pure_white_studio") is False
 
     def test_save_overwrites_prompt_fragment_zh(self, temp_storage: VisualAssetStorage) -> None:
         asset = LayoutAsset(
@@ -98,3 +102,35 @@ class TestVisualAssetStorage:
 
         loaded = temp_storage.get_layout_asset("user_edit_zh")
         assert loaded.prompt_fragment_zh == "修改后中文。"
+
+    def test_operator_isolation(self, tmp_path: Path) -> None:
+        alice = VisualAssetStorage(
+            operator_id="alice",
+            db_path=str(tmp_path / "idx.db"),
+            images_root=str(tmp_path / "images" / "alice"),
+            layouts_root=str(tmp_path / "layouts" / "alice"),
+        )
+        bob = VisualAssetStorage(
+            operator_id="bob",
+            db_path=str(tmp_path / "idx.db"),
+            images_root=str(tmp_path / "images" / "bob"),
+            layouts_root=str(tmp_path / "layouts" / "bob"),
+        )
+        alice.save_layout_asset(
+            LayoutAsset(
+                asset_id="user_shared_name",
+                display_name="Alice",
+                source="user",
+                prompt_fragment="alice",
+            )
+        )
+        bob.save_layout_asset(
+            LayoutAsset(
+                asset_id="user_shared_name",
+                display_name="Bob",
+                source="user",
+                prompt_fragment="bob",
+            )
+        )
+        assert alice.get_layout_asset("user_shared_name").display_name == "Alice"
+        assert bob.get_layout_asset("user_shared_name").display_name == "Bob"

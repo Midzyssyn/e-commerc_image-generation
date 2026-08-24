@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from src.listing.image_generation.product_scale import (
+from backend.app.domain.image_generation.product_scale import (
     append_creative_plan_update_to_prompt,
     append_iteration_edit_role_to_prompt,
     append_reference_role_to_prompt,

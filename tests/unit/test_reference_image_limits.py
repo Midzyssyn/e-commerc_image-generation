@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import pytest
 
-from src.listing.image_generation.dto import MAX_REFERENCE_IMAGES, MAX_STYLE_REFERENCE_IMAGES
-from src.listing.image_generation.image_loader import resolve_product_images, resolve_style_images
+from backend.app.domain.image_generation.dto import MAX_REFERENCE_IMAGES, MAX_STYLE_REFERENCE_IMAGES
+from backend.app.domain.image_generation.image_loader import resolve_product_images, resolve_style_images
 
 
 class TestReferenceImageLimits:

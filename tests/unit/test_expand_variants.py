@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from src.listing.image_generation.dto import DEFAULT_IMAGE_TYPES, IMAGES_PER_TYPE, ImagePlanItem
-from src.listing.image_generation.plan_variants import expand_plan_items
+from backend.app.domain.image_generation.dto import DEFAULT_IMAGE_TYPES, IMAGES_PER_TYPE, ImagePlanItem
+from backend.app.domain.image_generation.plan_variants import expand_plan_items
 
 
 class TestExpandPlanItems:

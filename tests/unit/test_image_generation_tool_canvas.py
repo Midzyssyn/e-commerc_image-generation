@@ -8,9 +8,9 @@ from unittest.mock import MagicMock
 import pytest
 from PIL import Image
 
-from src.listing.image_generation.api_size_resolver import resolve_api_canvas
-from src.listing.image_generation.image_generation_tool import ImageGenerationTool
-from src.listing.image_generation.providers.base_image_provider import ImageGenerationResponse
+from backend.app.domain.image_generation.api_size_resolver import resolve_api_canvas
+from backend.app.domain.image_generation.image_generation_tool import ImageGenerationTool
+from backend.app.domain.image_generation.providers.base_image_provider import ImageGenerationResponse
 
 
 def _make_png(width: int, height: int) -> bytes:

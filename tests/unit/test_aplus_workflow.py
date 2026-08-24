@@ -6,12 +6,12 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from src.listing.image_generation.dto import ImagePlanItem, ProductImageRequest, SizeProfile
-from src.listing.image_generation.image_generation_tool import ImageGenerationTool
-from src.listing.image_generation.mode_registry import APLUS_IMAGE_TYPES, images_per_type_for_mode
-from src.listing.image_generation.plan_variants import expand_plan_items
-from src.listing.image_generation.product_image_pipeline import ProductImagePipeline
-from src.listing.image_generation.workflow import ProductImageWorkflow
+from backend.app.domain.image_generation.dto import ImagePlanItem, ProductImageRequest, SizeProfile
+from backend.app.domain.image_generation.image_generation_tool import ImageGenerationTool
+from backend.app.domain.image_generation.mode_registry import APLUS_IMAGE_TYPES, images_per_type_for_mode
+from backend.app.domain.image_generation.plan_variants import expand_plan_items
+from backend.app.domain.image_generation.product_image_pipeline import ProductImagePipeline
+from backend.app.domain.image_generation.workflow import ProductImageWorkflow
 
 
 @pytest.fixture
@@ -89,41 +89,51 @@ def test_aplus_plan_item_slot_size_profiles(mock_settings):
         product_images=["/tmp/ref.png"],
         generation_mode="aplus",
     )
-    from src.listing.image_generation.workflow import _slot_size_profiles
+    from backend.app.domain.image_generation.workflow import _slot_size_profiles
 
     resolved = _slot_size_profiles(plan_item, request)
     assert len(resolved) == 2
     assert resolved[1].width == 1464
 
 
-def test_aplus_generate_images_one_api_call_per_slot(mock_settings, tmp_path):
+def test_aplus_generate_images_master_then_outpaint(mock_settings, tmp_path):
     import io
 
     from PIL import Image
 
-    from src.listing.image_generation.api_size_resolver import resolve_api_canvas
-    from src.listing.image_generation.dto import (
+    from backend.app.domain.image_generation.api_size_resolver import resolve_api_canvas
+    from backend.app.domain.image_generation.dto import (
         CreativePlanningResult,
         ProductAnalysis,
         PromptAgentResult,
     )
-    from src.listing.image_generation.image_generation_tool import ImageGenerationTool
-    from src.listing.image_generation.prompt_agent import PromptAgent
-    from src.listing.image_generation.providers.base_image_provider import ImageGenerationResponse
+    from backend.app.domain.image_generation.image_generation_tool import ImageGenerationTool
+    from backend.app.domain.image_generation.prompt_agent import PromptAgent
+    from backend.app.domain.image_generation.providers.base_image_provider import ImageGenerationResponse
 
-    api_w, api_h, api_size, _ = resolve_api_canvas(970, 600)
-    img = Image.new("RGB", (api_w, api_h), color="white")
-    buf = io.BytesIO()
-    img.save(buf, format="PNG")
-    api_png = buf.getvalue()
+    master_w, master_h, master_size, _ = resolve_api_canvas(1464, 600)
+    out_w, out_h, out_size, _ = resolve_api_canvas(970, 600)
+
+    def _png(w: int, h: int) -> bytes:
+        buf = io.BytesIO()
+        Image.new("RGB", (w, h), color="white").save(buf, format="PNG")
+        return buf.getvalue()
 
     mock_provider = MagicMock()
-    mock_provider.generate_image.return_value = ImageGenerationResponse(
-        image_bytes=api_png,
-        mime_type="image/png",
-        provider="gpt_image",
-        model="seedream",
-    )
+    mock_provider.generate_image.side_effect = [
+        ImageGenerationResponse(
+            image_bytes=_png(master_w, master_h),
+            mime_type="image/png",
+            provider="gpt_image",
+            model="seedream",
+        ),
+        ImageGenerationResponse(
+            image_bytes=_png(out_w, out_h),
+            mime_type="image/png",
+            provider="gpt_image",
+            model="seedream",
+        ),
+    ]
 
     ref = tmp_path / "ref.jpg"
     ref.write_bytes(b"fake-jpeg")
@@ -175,11 +185,20 @@ def test_aplus_generate_images_one_api_call_per_slot(mock_settings, tmp_path):
     )
 
     with patch.object(prompt_agent, "run", return_value=prompt_result):
-        generated, _, _, failed = workflow.generate_images(
+        generated, _, _, failed, _errors = workflow.generate_images(
             request=ProductImageRequest(
                 product_name="Mug",
                 product_images=[str(ref)],
                 generation_mode="aplus",
+                style_edit_state={
+                    "title": "Uploaded",
+                    "palette": ["#FFFFFF", "#111827", "#2563EB", "#111827", "#2563EB", "#FFFFFF"],
+                    "background": "#FFFFFF",
+                    "text_colors": ["#111827"],
+                    "component_colors": ["#2563EB"],
+                    "typography": "Clean sans editorial",
+                    "extraction_source": "vision",
+                },
             ),
             planning_result=planning,
             image_types=["aplus_selling_points"],
@@ -187,7 +206,8 @@ def test_aplus_generate_images_one_api_call_per_slot(mock_settings, tmp_path):
 
     assert failed == 0
     assert len(generated) == 2
-    mock_provider.generate_image.assert_called_once()
-    called_size = mock_provider.generate_image.call_args.kwargs["size"]
-    expected_size = resolve_api_canvas(970, 600)[2]
-    assert called_size == expected_size
+    # Different aspect ratios: 1 creative master call + 1 outpaint call.
+    assert mock_provider.generate_image.call_count == 2
+    assert mock_provider.generate_image.call_args_list[0].kwargs["size"] == master_size
+    assert mock_provider.generate_image.call_args_list[1].kwargs["size"] == out_size
+    assert "OUTPAINT" in mock_provider.generate_image.call_args_list[1].kwargs["prompt"]

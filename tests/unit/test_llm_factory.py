@@ -6,9 +6,9 @@ and error handling for the LLM abstraction layer.
 
 import pytest
 
-from src.core.settings import load_settings
-from src.libs.llm.base_llm import BaseLLM, ChatResponse, Message
-from src.libs.llm.llm_factory import LLMFactory
+from backend.app.domain.shared.settings import load_settings
+from backend.app.domain.shared.llm.base_llm import BaseLLM, ChatResponse, Message
+from backend.app.domain.shared.llm.llm_factory import LLMFactory
 
 
 def create_test_config(provider="fake", **overrides):
@@ -20,32 +20,11 @@ def create_test_config(provider="fake", **overrides):
             "temperature": 0.0,
             "max_tokens": 1000,
         },
-        "embedding": {
-            "provider": "fake",
-            "model": "fake-emb",
-            "dimensions": 768,
-        },
-        "vector_store": {
-            "provider": "fake",
-            "persist_directory": "./data/db",
-            "collection_name": "test",
-        },
-        "retrieval": {
-            "dense_top_k": 10,
-            "sparse_top_k": 10,
-            "fusion_top_k": 5,
-            "rrf_k": 60,
-        },
-        "rerank": {
-            "enabled": False,
-            "provider": "none",
-            "model": "test",
-            "top_k": 5,
-        },
-        "evaluation": {
-            "enabled": False,
-            "provider": "custom",
-            "metrics": ["hit_rate"],
+        "vision_llm": {
+            "enabled": True,
+            "provider": "openai",
+            "model": "fake-vlm",
+            "max_image_size": 2048,
         },
         "observability": {
             "log_level": "INFO",
@@ -53,11 +32,11 @@ def create_test_config(provider="fake", **overrides):
             "trace_file": "./logs/traces.jsonl",
             "structured_logging": False,
         },
-        "ingestion": {
-            "chunk_size": 1000,
-            "chunk_overlap": 200,
-            "splitter": "recursive",
-            "batch_size": 100,
+        "image_generation": {
+            "provider": "gpt_image",
+            "model": "gpt-image-2",
+            "size": "1024x1024",
+            "output_collection": "product_generation",
         },
     }
     
@@ -166,12 +145,20 @@ class TestLLMFactory:
         config_file = tmp_path / "settings.yaml"
         # Create config without provider field
         config_text = create_test_config(provider="fake")
-        # Remove provider line
-        config_text = "\n".join(
-            line for line in config_text.split("\n")
-            if "provider:" not in line or "embedding:" in line or "vector_store:" in line
-            or "rerank:" in line or "evaluation:" in line
-        )
+        # Remove llm.provider line only (keep vision_llm / image_generation providers)
+        lines = config_text.split("\n")
+        cleaned = []
+        in_llm = False
+        for line in lines:
+            stripped = line.strip()
+            if stripped.startswith("llm:"):
+                in_llm = True
+            elif stripped and not line.startswith(" ") and not line.startswith("\t"):
+                in_llm = False
+            if in_llm and stripped.startswith("provider:"):
+                continue
+            cleaned.append(line)
+        config_text = "\n".join(cleaned)
         config_file.write_text(config_text)
         
         with pytest.raises(Exception):  # Either SettingsError or ValueError

@@ -6,7 +6,7 @@ import io
 
 from PIL import Image
 
-from src.listing.image_generation.image_postprocess import (
+from backend.app.domain.image_generation.image_postprocess import (
     center_pad_to_size,
     fit_and_pad_to_size,
 )

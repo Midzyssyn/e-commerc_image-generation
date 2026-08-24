@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from src.listing.image_generation.api_size_resolver import (
+from backend.app.domain.image_generation.api_size_resolver import (
     DEFAULT_SEEDREAM_MIN_PIXELS,
     resolve_api_canvas,
 )

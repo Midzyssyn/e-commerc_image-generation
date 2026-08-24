@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from src.listing.image_generation.dynamic_form import resolve_slot_inputs
-from src.listing.image_generation.dto import TemplateField
+from backend.app.domain.image_generation.dynamic_form import resolve_slot_inputs
+from backend.app.domain.image_generation.dto import TemplateField
 
 
 class TestResolveSlotInputs:

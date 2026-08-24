@@ -1,14 +1,13 @@
-# Modular RAG MCP Server - Configuration
-# This is the main configuration file for the MCP Server.
-# Edit this file to configure LLM, Embedding, VectorStore, and other services.
+# Product Image Generation API - Configuration
+# Edit this file to configure LLM, Vision LLM, and Image Generation providers.
 
 # =============================================================================
 # LLM Configuration
 # =============================================================================
 llm:
   provider: "deepseek"  # Options: openai, azure, ollama, deepseek
-  model: "deepseek-chat"
-  deployment_name: "deepseek-chat"
+  model: "deepseek-v4-flash"
+  deployment_name: "deepseek-v4-flash"
   azure_endpoint: ""
   api_version: ""
   api_key: "${DEEPSEEK_API_KEY}"  # Set DEEPSEEK_API_KEY in .env
@@ -17,77 +16,28 @@ llm:
   max_tokens: 4096
 
 # =============================================================================
-# Embedding Configuration
-# =============================================================================
-embedding:
-  provider: "openai"  # Options: openai, azure, ollama (百炼走 OpenAI 兼容接口)
-  model: "text-embedding-v4"
-  dimensions: 1024  # text-embedding-v4 默认维度
-  # Azure-compatible settings (azure_endpoint triggers Azure compat mode):
-  azure_endpoint: ""
-  deployment_name: ""
-  api_version: ""
-  api_key: "${DASHSCOPE_API_KEY}"  # 与 image_generation / 百炼共用
-  base_url: "https://ws-6lj8uckbt228j2z2.cn-beijing.maas.aliyuncs.com/compatible-mode/v1"
-
-# =============================================================================
-# Vision LLM Configuration (for Image Captioning)
+# Vision LLM Configuration (product / style / layout analysis)
 # =============================================================================
 vision_llm:
-  enabled: true  # Enabled: using Qianwen visual model
+  enabled: true
   provider: "openai"  # OpenAI-compatible interface for Qwen vision
-  model: "qwen-vl-max"
+  model: "qwen3-vl-flash"
   azure_endpoint: ""
   deployment_name: ""
   api_version: ""
-  api_key: "${OPENAI_API_KEY}"  # Set OPENAI_API_KEY in .env (DashScope compatible-mode key)
+  api_key: "${DASHSCOPE_API_KEY}"  # Set DASHSCOPE_API_KEY in .env
   base_url: "https://ws-6lj8uckbt228j2z2.cn-beijing.maas.aliyuncs.com/compatible-mode/v1"
-  max_image_size: 2048  # Max dimension (width/height) for image compression
+  max_image_size: 1280  # Max dimension (width/height) for image compression
+  timeout: 180  # Per-request timeout in seconds (layout/style VLM analysis)
+  max_tokens: 2048  # Vision output cap; lower than text LLM for faster responses
   vlm_max_concurrency: 3  # 创意方案参考图 VLM 并行上限，1=串行
-
-# =============================================================================
-# Vector Store Configuration
-# =============================================================================
-vector_store:
-  provider: "chroma"  # Options: chroma, qdrant, pinecone
-  persist_directory: "./data/db/chroma"
-  collection_name: "default"
-
-# =============================================================================
-# Retrieval Configuration
-# =============================================================================
-retrieval:
-  dense_top_k: 20
-  sparse_top_k: 20
-  fusion_top_k: 10
-  rrf_k: 60  # RRF constant
-
-# =============================================================================
-# Rerank Configuration
-# =============================================================================
-rerank:
-  enabled: false
-  provider: "none"  # Options: none, cross_encoder, llm
-  model: "none"
-  top_k: 5
-
-# =============================================================================
-# Evaluation Configuration
-# =============================================================================
-evaluation:
-  enabled: false
-  provider: "custom"  # Options: ragas, deepeval, custom
-  metrics:
-    - "hit_rate"
-    - "mrr"
-    - "faithfulness"
 
 # =============================================================================
 # Observability Configuration
 # =============================================================================
 observability:
   log_level: "INFO"  # Options: DEBUG, INFO, WARNING, ERROR
-  trace_enabled: true
+  trace_enabled: false
   trace_file: "./logs/traces.jsonl"
   structured_logging: true
 
@@ -95,32 +45,13 @@ observability:
 # Image Generation Configuration (Product Image Workflow)
 # =============================================================================
 image_generation:
-  provider: "wan_image"  # Options: gpt_image, wan_image, flux, comfyui (phase 2)
-  model: "wan2.7-image"
-  api_key: "${DASHSCOPE_API_KEY}"  # Set DASHSCOPE_API_KEY in .env（可与 vision_llm 共用）
-  base_url: "https://ws-6lj8uckbt228j2z2.cn-beijing.maas.aliyuncs.com/api/v1"
-  size: "2K"
+  provider: "gpt_image"  # Options: gpt_image, wan_image
+  model: "doubao-seedream-4-5-251128"
+  edit_model: "doubao-seedream-4-5-251128"
+  # quality 仅对 gpt-image 有效；豆包 Seedream 忽略此字段
+  quality: "medium"
+  api_key: "${ARK_API_KEY}"  # Set ARK_API_KEY in .env
+  base_url: "https://ark.cn-beijing.volces.com/api/v3"
+  size: "1024x1024"
   output_collection: "product_generation"
-  watermark: false
-  thinking_mode: true   # 仅无参考图文生图路径生效；workflow 带参考图时不传
-  n: 1
   max_concurrency: 2  # 并行生图 slot 数，设为 1 则串行
-
-# =============================================================================
-# Ingestion Configuration
-# =============================================================================
-ingestion:
-  chunk_size: 1000
-  chunk_overlap: 200
-  splitter: "recursive"  # Options: recursive, semantic, fixed_length
-  batch_size: 10  # 百炼 text-embedding-v3/v4 单次最多 10 条
-  
-  # Chunk Refiner Configuration (C5)
-  chunk_refiner:
-    use_llm: true  # Set to true to enable LLM-based refinement (requires LLM config)
-    # When use_llm is false or LLM call fails, falls back to rule-based refinement
-  
-  # Metadata Enricher Configuration (C6)
-  metadata_enricher:
-    use_llm: true  # Set to true to enable LLM-based enrichment (requires LLM config)
-    # When use_llm is false or LLM call fails, falls back to rule-based enrichment

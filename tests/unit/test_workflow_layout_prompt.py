@@ -4,18 +4,18 @@ from __future__ import annotations
 
 import unittest
 
-from src.listing.image_generation.human_revision import resolve_final_prompt
-from src.listing.image_generation.dimension_annotation_rules import (
+from backend.app.domain.image_generation.human_revision import resolve_final_prompt
+from backend.app.domain.image_generation.dimension_annotation_rules import (
     DIMENSION_LOCK_HEADER,
     append_dimension_annotation_lock_to_prompt,
 )
-from src.listing.image_generation.layout_prompt_renderer import (
+from backend.app.domain.image_generation.layout_prompt_renderer import (
     LAYOUT_SECTION_HEADER,
     append_layout_rule_to_prompt,
     render_layout_brief_to_en,
 )
-from src.listing.image_generation.template_loader import resolve_base_layout_rules
-from src.listing.image_generation.template_loader import get_template
+from backend.app.domain.image_generation.template_loader import resolve_base_layout_rules
+from backend.app.domain.image_generation.template_loader import get_template
 
 
 class TestWorkflowLayoutPromptAssembly(unittest.TestCase):
@@ -45,7 +45,7 @@ class TestWorkflowLayoutPromptAssembly(unittest.TestCase):
         self.assertIn("30%", final)
 
     def test_product_dimensions_final_prompt_includes_dimension_lock(self) -> None:
-        from src.listing.image_generation.template_copy import append_copy_rule_to_prompt
+        from backend.app.domain.image_generation.template_copy import append_copy_rule_to_prompt
 
         template = get_template("product_dimensions_banner")
         inputs = {

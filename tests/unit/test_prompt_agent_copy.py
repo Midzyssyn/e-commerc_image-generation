@@ -6,9 +6,9 @@ import json
 import unittest
 from unittest.mock import MagicMock
 
-from src.libs.llm.base_llm import ChatResponse
-from src.listing.image_generation.dto import ProductAnalysis, TemplateField
-from src.listing.image_generation.prompt_agent import PromptAgent
+from backend.app.domain.shared.llm.base_llm import ChatResponse
+from backend.app.domain.image_generation.dto import ProductAnalysis, TemplateField
+from backend.app.domain.image_generation.prompt_agent import PromptAgent
 
 
 LONG_PROMPT = " ".join(["word"] * 120)

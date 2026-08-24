@@ -1,10 +1,10 @@
 # Default A+ output size profiles (two customizable sizes per module)
 size_profiles:
   - profile_id: size_a
-    label: "970×600 标准横幅"
-    width: 970
-    height: 600
+    label: "600×450 手机端"
+    width: 600
+    height: 450
   - profile_id: size_b
-    label: "1464×600 宽版横幅"
+    label: "1464×600 电脑端"
     width: 1464
     height: 600

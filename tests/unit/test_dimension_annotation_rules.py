@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import unittest
 
-from src.listing.image_generation.dimension_annotation_rules import (
+from backend.app.domain.image_generation.dimension_annotation_rules import (
     DIMENSION_LOCK_HEADER,
     append_dimension_annotation_lock_to_prompt,
     classify_dimension_axis,
@@ -114,8 +114,8 @@ class TestAppendDimensionLock(unittest.TestCase):
 
 class TestWorkflowPromptIntegration(unittest.TestCase):
     def test_final_prompt_chain_includes_dimension_lock(self) -> None:
-        from src.listing.image_generation.template_copy import append_copy_rule_to_prompt
-        from src.listing.image_generation.template_loader import get_template
+        from backend.app.domain.image_generation.template_copy import append_copy_rule_to_prompt
+        from backend.app.domain.image_generation.template_loader import get_template
 
         template = get_template("product_dimensions_banner")
         inputs = {

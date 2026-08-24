@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from src.listing.image_generation.provider_capability_loader import (
+from backend.app.domain.image_generation.provider_capability_loader import (
     DEFAULT_MIN_PIXELS,
     resolve_capability,
 )
@@ -25,7 +25,7 @@ def test_resolve_capability_dalle_model():
 def test_effective_min_pixels_settings_override():
     from unittest.mock import MagicMock
 
-    from src.core.settings import ImageGenerationSettings
+    from backend.app.domain.shared.settings import ImageGenerationSettings
 
     settings = MagicMock()
     settings.image_generation = ImageGenerationSettings(

@@ -7,8 +7,8 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from src.libs.llm.base_llm import ChatResponse
-from src.listing.image_generation.style_analysis_tool import StyleAnalysisTool
+from backend.app.domain.shared.llm.base_llm import ChatResponse
+from backend.app.domain.image_generation.style_analysis_tool import StyleAnalysisTool
 
 
 STYLE_JSON = json.dumps(

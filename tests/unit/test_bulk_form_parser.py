@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from src.listing.image_generation.bulk_form_parser import (
+from backend.app.domain.image_generation.bulk_form_parser import (
     SlotFormContext,
     build_bulk_form_text,
     build_format_example,
@@ -10,7 +10,7 @@ from src.listing.image_generation.bulk_form_parser import (
     inputs_map_digest,
     parse_global_bulk_form,
 )
-from src.listing.image_generation.dto import TemplateField
+from backend.app.domain.image_generation.dto import TemplateField
 
 
 def _features_slot() -> SlotFormContext:

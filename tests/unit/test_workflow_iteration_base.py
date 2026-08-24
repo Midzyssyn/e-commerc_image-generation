@@ -6,8 +6,8 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from src.listing.image_generation.dto import HumanRevision, ProductImageRequest
-from src.listing.image_generation.workflow import (
+from backend.app.domain.image_generation.dto import HumanRevision, ProductImageRequest
+from backend.app.domain.image_generation.workflow import (
     _finalize_generation_prompt,
     _resolve_refs_for_slot,
 )
@@ -25,15 +25,16 @@ class TestWorkflowIterationBase:
         )
 
         with patch(
-            "src.listing.image_generation.workflow.resolve_product_images"
+            "backend.app.domain.image_generation.workflow.resolve_product_images"
         ) as mock_product:
             mock_product.return_value = [MagicMock(data=b"p", mime_type="image/png")]
-            resolved, _, style_attached, iteration_attached = _resolve_refs_for_slot(
-                request, "white_bg"
+            resolved, _, style_attached, iteration_attached, layout_attached = (
+                _resolve_refs_for_slot(request, "white_bg")
             )
 
         assert style_attached is False
         assert iteration_attached is False
+        assert layout_attached is False
         assert len(resolved) == 1
         assert resolved[0][0] == b"p"
         mock_product.assert_called_once_with([str(product_ref)])
@@ -60,14 +61,15 @@ class TestWorkflowIterationBase:
             return [MagicMock(data=b"p", mime_type="image/png")]
 
         with patch(
-            "src.listing.image_generation.workflow.resolve_product_images",
+            "backend.app.domain.image_generation.workflow.resolve_product_images",
             side_effect=_resolve,
         ) as mock_product:
-            resolved, _, _, iteration_attached = _resolve_refs_for_slot(
+            resolved, _, _, iteration_attached, layout_attached = _resolve_refs_for_slot(
                 request, "product_scene", variant_index=0
             )
 
         assert iteration_attached is True
+        assert layout_attached is False
         assert len(resolved) == 2
         assert resolved[0][0] == b"g"
         assert resolved[1][0] == b"p"
@@ -89,7 +91,7 @@ class TestWorkflowIterationBase:
         )
 
         with patch(
-            "src.listing.image_generation.workflow.resolve_product_images"
+            "backend.app.domain.image_generation.workflow.resolve_product_images"
         ) as mock_product:
             mock_product.side_effect = [
                 [MagicMock(data=b"p", mime_type="image/png")],

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from src.listing.image_generation.style_loader import (
+from backend.app.domain.image_generation.style_loader import (
     default_shop_style_id,
     get_style,
     list_styles,
@@ -45,8 +45,8 @@ class TestStyleLoader:
         assert profile.mood
 
     def test_merge_styles_with_edit_state_overrides_palette(self) -> None:
-        from src.listing.image_generation.dto import StyleReferenceEditState
-        from src.listing.image_generation.style_loader import merge_styles_with_edit_state
+        from backend.app.domain.image_generation.dto import StyleReferenceEditState
+        from backend.app.domain.image_generation.style_loader import merge_styles_with_edit_state
 
         edit_state = StyleReferenceEditState(
             palette=[

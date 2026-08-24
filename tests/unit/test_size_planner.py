@@ -2,18 +2,18 @@
 
 from __future__ import annotations
 
-from src.listing.image_generation.api_size_resolver import (
+from backend.app.domain.image_generation.api_size_resolver import (
     DEFAULT_SEEDREAM_MIN_PIXELS,
     resolve_api_canvas,
 )
-from src.listing.image_generation.export_processor import ExportProcessor
-from src.listing.image_generation.provider_capability_loader import resolve_capability
-from src.listing.image_generation.size_models import (
+from backend.app.domain.image_generation.export_processor import ExportProcessor
+from backend.app.domain.image_generation.provider_capability_loader import resolve_capability
+from backend.app.domain.image_generation.size_models import (
     DeliveryConfig,
     ExportStrategy,
     ImageUsage,
 )
-from src.listing.image_generation.size_planner import SizePlanner, apply_pipeline
+from backend.app.domain.image_generation.size_planner import SizePlanner, apply_pipeline
 
 
 def _planner() -> SizePlanner:
@@ -54,19 +54,43 @@ def test_plan_multi_aplus_profiles():
     delivery = DeliveryConfig.from_multi_targets(
         usage,
         [
-            ("size_a.png", 970, 600),
+            ("size_a.png", 600, 450),
             ("size_b.png", 1464, 600),
         ],
     )
     pipeline = _planner().plan_multi(delivery)
-    content_w, content_h = delivery.content_canvas or (0, 0)
-    api_w, api_h, _, _ = resolve_api_canvas(content_w, content_h)
+    assert delivery.content_canvas == (1464, 600)
+    assert pipeline.delivery.content_canvas == (1464, 600)
+    api_w, api_h, _, needs_export = resolve_api_canvas(1464, 600)
     assert pipeline.generation.width == api_w
     assert pipeline.generation.height == api_h
     assert pipeline.generation.width * pipeline.generation.height >= DEFAULT_SEEDREAM_MIN_PIXELS
     assert len(pipeline.export_plans) == 2
-    assert pipeline.shared_export_steps[0].strategy == ExportStrategy.FIT_AND_PAD
-    assert pipeline.export_plans[1].steps[0].strategy == ExportStrategy.CENTER_PAD
+    if needs_export:
+        assert pipeline.shared_export_steps[0].strategy == ExportStrategy.FIT_AND_PAD
+        assert pipeline.shared_export_steps[0].target_w == 1464
+        assert pipeline.shared_export_steps[0].target_h == 600
+    else:
+        assert pipeline.shared_export_steps == ()
+    # Different aspect -> OUTPAINT metadata; master has empty per-plan steps.
+    assert pipeline.export_plans[0].steps[0].strategy == ExportStrategy.OUTPAINT
+    assert pipeline.export_plans[0].steps[0].target_w == 600
+    assert pipeline.export_plans[0].steps[0].target_h == 450
+    assert pipeline.export_plans[1].steps == ()
+
+
+def test_plan_multi_same_aspect_uses_scale():
+    usage = ImageUsage(mode="aplus", slot="aplus_brand_story")
+    delivery = DeliveryConfig.from_multi_targets(
+        usage,
+        [
+            ("size_a.png", 732, 300),
+            ("size_b.png", 1464, 600),
+        ],
+    )
+    pipeline = _planner().plan_multi(delivery)
+    assert pipeline.export_plans[0].steps[0].strategy == ExportStrategy.SCALE
+    assert pipeline.export_plans[1].steps == ()
 
 
 def test_from_plan_item_main_image():
@@ -75,8 +99,8 @@ def test_from_plan_item_main_image():
         "size_mode": "auto",
     }
     pipeline = SizePlanner.from_plan_item(item)
-    assert pipeline.delivery.targets[0].width == 1024
-    assert pipeline.delivery.targets[0].height == 1024
+    assert pipeline.delivery.targets[0].width == 1200
+    assert pipeline.delivery.targets[0].height == 1500
 
 
 def test_apply_pipeline_single_crop(tmp_path):

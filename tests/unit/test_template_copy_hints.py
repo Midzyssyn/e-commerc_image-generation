@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from src.listing.image_generation.bulk_form_parser import SlotFormContext
-from src.listing.image_generation.dto import TemplateField
-from src.listing.image_generation.template_copy_hints import (
+from backend.app.domain.image_generation.bulk_form_parser import SlotFormContext
+from backend.app.domain.image_generation.dto import TemplateField
+from backend.app.domain.image_generation.template_copy_hints import (
     ensure_zh_hints_for_slot,
     extract_zh_hints_map,
     field_value_unchanged,
@@ -12,7 +12,7 @@ from src.listing.image_generation.template_copy_hints import (
     resolve_template_copy_zh_caption,
     should_show_template_copy_zh_hint,
 )
-from src.listing.image_generation.template_loader import get_default_template_id, get_template
+from backend.app.domain.image_generation.template_loader import get_default_template_id, get_template
 
 
 def _features_slot() -> SlotFormContext:

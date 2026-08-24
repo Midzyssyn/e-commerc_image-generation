@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from src.listing.image_generation.forbidden_elements import (
+from backend.app.domain.image_generation.forbidden_elements import (
     FORBIDDEN_SECTION_HEADER,
     append_forbidden_elements_to_prompt,
     forbidden_elements_prompt,
@@ -35,3 +35,43 @@ def test_append_forbidden_elements_adds_header() -> None:
     assert result.startswith("BASE")
     assert FORBIDDEN_SECTION_HEADER in result
     assert "宠物" in result
+
+
+def test_resolve_forbidden_elements_prefers_analysis() -> None:
+    from backend.app.domain.image_generation.dto import (
+        CreativePlanningResult,
+        ProductAnalysis,
+        ProductImageRequest,
+    )
+    from backend.app.domain.image_generation.workflow import _resolve_forbidden_elements
+
+    planning = CreativePlanningResult(
+        product_analysis=ProductAnalysis(
+            category="杯",
+            material="钢",
+            benefit="保温",
+            forbidden_elements="竞品 logo；水印",
+        ),
+        personas=[],
+        scenes=[],
+        image_plan=[],
+    )
+    request = ProductImageRequest(
+        product_name="Mug",
+        product_images=["/tmp/a.png"],
+        forbidden_elements="旧手工输入",
+    )
+    assert _resolve_forbidden_elements(planning, request) == "竞品 logo；水印"
+
+    planning_empty = CreativePlanningResult(
+        product_analysis=ProductAnalysis(
+            category="杯",
+            material="钢",
+            benefit="保温",
+            forbidden_elements="",
+        ),
+        personas=[],
+        scenes=[],
+        image_plan=[],
+    )
+    assert _resolve_forbidden_elements(planning_empty, request) == "旧手工输入"

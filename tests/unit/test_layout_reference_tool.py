@@ -6,7 +6,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from src.listing.image_generation.layout_reference_tool import (
+from backend.app.domain.image_generation.layout_reference_tool import (
     VLM_LAYOUT_PROMPT,
     LayoutReferenceTool,
 )
@@ -30,18 +30,26 @@ class TestLayoutReferenceTool:
     def test_vlm_layout_prompt_requires_chinese(self) -> None:
         assert "简体中文" in VLM_LAYOUT_PROMPT
 
+    def test_vlm_layout_prompt_requires_shape_and_layer_fields(self) -> None:
+        assert "shape_type" in VLM_LAYOUT_PROMPT
+        assert "curved_panel" in VLM_LAYOUT_PROMPT
+        assert "layer_sequence" in VLM_LAYOUT_PROMPT
+        assert "错落" in VLM_LAYOUT_PROMPT
+        assert "geometry_notes" in VLM_LAYOUT_PROMPT
+        assert "global_layout" in VLM_LAYOUT_PROMPT
+
     def test_run_extracts_layout_brief(self, mock_settings, tmp_path) -> None:
         ref = tmp_path / "layout.png"
         ref.write_bytes(b"fake")
 
         tool = LayoutReferenceTool(settings=mock_settings, vision_llm=MagicMock())
         with patch(
-            "src.listing.image_generation.layout_reference_tool.resolve_style_images"
+            "backend.app.domain.image_generation.layout_reference_tool.resolve_style_images"
         ) as mock_resolve:
             mock_resolve.return_value = [MagicMock()]
             with patch(
-                "src.listing.image_generation.layout_reference_tool.analyze_images_parallel",
-                return_value=["顶部标题区，下方双栏网格布局。"],
+                "backend.app.domain.image_generation.layout_reference_tool.analyze_images_parallel",
+                return_value=(["顶部标题区，下方双栏网格布局。"], [None]),
             ) as mock_analyze:
                 result = tool.run([str(ref)])
 

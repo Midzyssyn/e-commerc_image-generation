@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import pytest
 
-from src.listing.image_generation.dynamic_form import default_inputs, validate_inputs
-from src.listing.image_generation.dto import TemplateField
+from backend.app.domain.image_generation.dynamic_form import default_inputs, validate_inputs
+from backend.app.domain.image_generation.dto import TemplateField
 
 
 class TestDynamicForm:

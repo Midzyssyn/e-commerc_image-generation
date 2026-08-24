@@ -6,8 +6,8 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from src.listing.image_generation.dto import ProductImageRequest
-from src.listing.image_generation.workflow import (
+from backend.app.domain.image_generation.dto import ProductImageRequest
+from backend.app.domain.image_generation.workflow import (
     _resolve_refs_for_slot,
     _should_attach_style_reference,
 )
@@ -34,16 +34,19 @@ class TestWorkflowStyleReference:
         )
 
         with patch(
-            "src.listing.image_generation.workflow.resolve_product_images"
+            "backend.app.domain.image_generation.workflow.resolve_product_images"
         ) as mock_product, patch(
-            "src.listing.image_generation.workflow.resolve_style_images"
+            "backend.app.domain.image_generation.workflow.resolve_style_images"
         ) as mock_style:
             mock_product.return_value = [MagicMock(data=b"p", mime_type="image/png")]
             mock_style.return_value = [MagicMock(data=b"s", mime_type="image/png")]
-            resolved, _, attached, iteration_attached = _resolve_refs_for_slot(request, "usage_scenario")
+            resolved, _, attached, iteration_attached, layout_attached = _resolve_refs_for_slot(
+                request, "usage_scenario"
+            )
 
         assert attached is True
         assert iteration_attached is False
+        assert layout_attached is False
         assert len(resolved) == 2
         mock_style.assert_called_once()
 
@@ -61,15 +64,18 @@ class TestWorkflowStyleReference:
         )
 
         with patch(
-            "src.listing.image_generation.workflow.resolve_product_images"
+            "backend.app.domain.image_generation.workflow.resolve_product_images"
         ) as mock_product, patch(
-            "src.listing.image_generation.workflow.resolve_style_images"
+            "backend.app.domain.image_generation.workflow.resolve_style_images"
         ) as mock_style:
             mock_product.return_value = [MagicMock(data=b"p", mime_type="image/png")]
-            resolved, _, attached, iteration_attached = _resolve_refs_for_slot(request, "white_bg")
+            resolved, _, attached, iteration_attached, layout_attached = _resolve_refs_for_slot(
+                request, "white_bg"
+            )
 
         assert attached is False
         assert iteration_attached is False
+        assert layout_attached is False
         assert len(resolved) == 1
         mock_style.assert_not_called()
 
@@ -89,5 +95,5 @@ class TestWorkflowStyleReference:
             style_reference_images=[str(style_ref)],
         )
 
-        with pytest.raises(ValueError, match="风格参考图不能超过"):
+        with pytest.raises(ValueError, match="参考图总数不能超过"):
             _resolve_refs_for_slot(request, "usage_scenario")

@@ -12,7 +12,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from src.libs.llm import LLMFactory, Message, OllamaLLM, OllamaLLMError
+from backend.app.domain.shared.llm import LLMFactory, Message, OllamaLLM, OllamaLLMError
 
 
 # -----------------------------------------------------------------------------

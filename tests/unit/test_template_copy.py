@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from src.listing.image_generation.dto import TemplateField
-from src.listing.image_generation.template_copy import (
+from backend.app.domain.image_generation.dto import TemplateField
+from backend.app.domain.image_generation.template_copy import (
     COPY_SECTION_HEADER,
     NO_COPY_MARKER,
     NO_COPY_SECTION_HEADER,

@@ -6,9 +6,9 @@ from pathlib import Path
 
 from PIL import Image
 
-from src.listing.image_generation.dto import StyleReferenceEditState
-from src.listing.image_generation.style_loader import get_style
-from src.listing.image_generation.style_reference_renderer import (
+from backend.app.domain.image_generation.dto import StyleReferenceEditState
+from backend.app.domain.image_generation.style_loader import get_style
+from backend.app.domain.image_generation.style_reference_renderer import (
     build_edit_state_from_style_config,
     ensure_style_reference_for_style_id,
     render_style_reference_image,
@@ -24,6 +24,11 @@ class TestStyleReferenceRenderer:
         assert "Amazon" not in cleaned
         assert "sale" not in cleaned.lower() or "sale" not in cleaned.split()
 
+    def test_sanitize_style_reference_text_keeps_cjk(self) -> None:
+        cleaned = sanitize_style_reference_text("粗体无衬线标题，轻量正文", "回退")
+        assert "粗体无衬线标题" in cleaned
+        assert "轻量正文" in cleaned
+
     def test_sanitize_edit_state_normalizes_palette_length(self) -> None:
         state = sanitize_style_reference_edit_state(
             StyleReferenceEditState(title="Test", palette=["#111111", "#222222"])
@@ -37,9 +42,23 @@ class TestStyleReferenceRenderer:
         image = render_style_reference_image(state)
         assert image.size == (1024, 1024)
 
+    def test_render_style_reference_image_with_chinese_fields(self) -> None:
+        state = sanitize_style_reference_edit_state(
+            StyleReferenceEditState(
+                title="上传品牌 UI 色板",
+                palette=["#FFFFFF"] * 6,
+                typography="粗体紧缩无衬线标题，正文更轻",
+                lighting="柔和棚拍光",
+                material="光滑产品级表面",
+            )
+        )
+        assert "粗体" in state.typography
+        image = render_style_reference_image(state)
+        assert image.size == (1024, 1024)
+
     def test_render_style_reference_png_writes_file(self, tmp_path: Path) -> None:
         state = sanitize_style_reference_edit_state(
-            StyleReferenceEditState(title="Test palette", palette=["#FFFFFF"] * 6)
+            StyleReferenceEditState(title="测试色板", palette=["#FFFFFF"] * 6)
         )
         output = tmp_path / "style.png"
         path = render_style_reference_png(state, output)

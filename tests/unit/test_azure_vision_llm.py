@@ -16,10 +16,10 @@ from unittest.mock import Mock, patch, MagicMock
 
 import pytest
 
-from src.libs.llm.azure_vision_llm import AzureVisionLLM, AzureVisionLLMError
-from src.libs.llm.base_llm import ChatResponse, Message
-from src.libs.llm.base_vision_llm import ImageInput
-from src.libs.llm.llm_factory import LLMFactory
+from backend.app.domain.shared.llm.azure_vision_llm import AzureVisionLLM, AzureVisionLLMError
+from backend.app.domain.shared.llm.base_llm import ChatResponse, Message
+from backend.app.domain.shared.llm.base_vision_llm import ImageInput
+from backend.app.domain.shared.llm.llm_factory import LLMFactory
 
 
 # ================================

@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import unittest
 
-from src.listing.image_generation.dto import HumanRevision
-from src.listing.image_generation.human_revision import (
+from backend.app.domain.image_generation.dto import HumanRevision
+from backend.app.domain.image_generation.human_revision import (
     REVISION_HEADER,
     append_revision_block,
     merge_slot_and_variant_notes,
@@ -43,7 +43,7 @@ class TestHumanRevisionMerge(unittest.TestCase):
         self.assertIn("warmer lighting", result)
 
     def test_human_revision_active_for_variant(self) -> None:
-        from src.listing.image_generation.human_revision import human_revision_active_for_variant
+        from backend.app.domain.image_generation.human_revision import human_revision_active_for_variant
 
         revision = HumanRevision(
             variant_revision_notes={"white_bg": {0: "warmer"}},

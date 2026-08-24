@@ -19,40 +19,6 @@ fields:
     label: 注意事项
     type: text
 
-prompt_template: |
-  Generate a premium Amazon A+ Content step-by-step instruction banner (horizontal A+ Content banner).
-
-  Headline:
-  {{headline}}
-
-  Steps:
-  {{steps}}
-
-  Notes:
-  {{notes}}
-
-  --------------------------------------------------
-
-  Layout Requirements:
-
-  Use a horizontal step-by-step flow layout with numbered step zones left to right.
-
-  Exactly THREE key steps only (one complete normal use). Omit prep/cleanup/trivial steps.
-
-  Product shown in progressive usage states across the three steps (detailed actions:
-  product part, hand orientation, motion direction, result state).
-
-  TEXT IN BOXES (CRITICAL):
-  - Headline, each step label, and notes MUST render inside dedicated caption panels / text boxes
-    (light solid plates with padding). Never bare floating text over products or hands.
-
-  COPY-DEPENDENT LAYOUT (CRITICAL):
-  - When ALL copy fields are empty: render product with three-step flow structure, no text.
-  - When copy provided: render supplied strings verbatim inside the text boxes.
-
-  ON-IMAGE TEXT POLICY (CRITICAL):
-  - Render on-image text ONLY when exact strings are provided via template form inputs.
-
-  VISUAL STYLE SYSTEM:
-  - Clear instructional infographic style
-  - Easy-to-follow visual flow with readable caption panels
+# Visual/layout design comes from uploaded shop template analysis + image_type.
+# Copy is injected via fields → TemplateFormFill → build_copy_section.
+prompt_template: ""

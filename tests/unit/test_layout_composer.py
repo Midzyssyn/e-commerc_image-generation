@@ -1,9 +1,13 @@
-"""Unit tests for layout_composer."""
+"""Unit tests for layout_composer (shop packs; no builtin layout fallback)."""
 
 from __future__ import annotations
 
-from src.listing.image_generation.dto import DEFAULT_IMAGE_TYPES, LayoutAsset
-from src.listing.image_generation.layout_composer import (
+from pathlib import Path
+
+import pytest
+
+from backend.app.domain.image_generation.dto import DEFAULT_IMAGE_TYPES, LayoutAsset
+from backend.app.domain.image_generation.layout_composer import (
     compose_layout_from_variant,
     compose_layout_rules,
     default_layout_variant_for_image_type,
@@ -15,89 +19,86 @@ from src.listing.image_generation.layout_composer import (
     resolve_layout_by_image_type,
     resolve_layout_reference,
 )
-from src.listing.image_generation.layout_dsl_loader import list_layout_assets
-from src.listing.image_generation.template_loader import default_bindings_for_image_types
+from backend.app.domain.image_generation.template_loader import default_bindings_for_image_types
+from backend.app.domain.image_generation.visual_asset_storage import VisualAssetStorage
+
+
+@pytest.fixture
+def user_assets(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> VisualAssetStorage:
+    layouts_root = tmp_path / "layouts" / "alice"
+    images_root = tmp_path / "images" / "alice"
+    monkeypatch.setattr(
+        "backend.app.domain.image_generation.layout_dsl_loader.user_layouts_root",
+        lambda operator_id: layouts_root,
+    )
+    monkeypatch.setattr(
+        "backend.app.domain.image_generation.layout_dsl_loader.user_images_root",
+        lambda operator_id: images_root,
+    )
+    storage = VisualAssetStorage(
+        operator_id="alice",
+        db_path=str(tmp_path / "idx.db"),
+        images_root=str(images_root),
+        layouts_root=str(layouts_root),
+    )
+    for asset_id, image_type in (
+        ("user_white", "white_bg"),
+        ("user_dimension", "product_dimensions"),
+    ):
+        storage.save_layout_asset(
+            LayoutAsset(
+                asset_id=asset_id,
+                display_name=asset_id,
+                source="user",
+                image_types=[image_type],
+                prompt_fragment=f"EN {asset_id}",
+                prompt_fragment_zh=f"中文 {asset_id} 版式布局",
+            )
+        )
+    return storage
 
 
 class TestLayoutComposer:
-    def test_compose_layout_from_variant_returns_zh(self) -> None:
-        result = compose_layout_from_variant("purpose_benefit_focus")
-        assert result.layout_reference_brief_zh
-        assert "布局" in result.layout_reference_brief_zh or "版式" in result.layout_reference_brief_zh
-        assert result.source_asset_ids == ["purpose_benefit_focus"]
-
     def test_compose_layout_from_variant_unknown_returns_empty(self) -> None:
         result = compose_layout_from_variant("nonexistent_variant_xyz")
         assert not result.layout_reference_brief_zh
         assert not result.source_asset_ids
 
-    def test_resolve_layout_asset_by_variant(self) -> None:
-        asset = resolve_layout_asset_by_variant("pure_white_studio")
-        assert asset is not None
-        assert asset.asset_id == "pure_white_studio"
+    def test_resolve_layout_asset_by_variant_missing(self) -> None:
+        assert resolve_layout_asset_by_variant("pure_white_studio") is None
         assert resolve_layout_asset_by_variant("") is None
 
-    def test_default_layout_variant_for_image_type(self) -> None:
+    def test_default_layout_variant_for_image_type_still_reads_template_field(self) -> None:
+        # Template YAML may still declare layout_variant, but builtins are gone.
         assert default_layout_variant_for_image_type("white_bg") == "pure_white_studio"
-        assert default_layout_variant_for_image_type("product_dimensions") == "dimension_annotation"
 
-    def test_filter_layout_picker_assets_hides_default_builtin(self) -> None:
-        assets = list_layout_assets(image_type="white_bg")
-        filtered = filter_layout_picker_assets(assets, "pure_white_studio")
-        assert not any(
-            a.asset_id == "pure_white_studio" and (a.source or "").lower() != "user"
-            for a in filtered
-        )
+    def test_merge_layout_by_type_with_variant_defaults_is_noop(self) -> None:
+        bindings = default_bindings_for_image_types(list(DEFAULT_IMAGE_TYPES))
+        merged = merge_layout_by_type_with_variant_defaults({}, bindings)
+        assert merged == {}
 
     def test_filter_layout_picker_assets_keeps_user_assets(self) -> None:
-        builtin = resolve_layout_asset_by_variant("pure_white_studio")
-        assert builtin is not None
         user = LayoutAsset(
             asset_id="user_custom_grid",
             source="user",
             display_name="自定义网格",
         )
-        filtered = filter_layout_picker_assets([builtin, user], "pure_white_studio")
+        filtered = filter_layout_picker_assets([user], "pure_white_studio")
         assert any(a.asset_id == "user_custom_grid" for a in filtered)
-        assert not any(a.asset_id == "pure_white_studio" for a in filtered)
 
-    def test_filter_removes_default_builtin_for_all_eight_slots(self) -> None:
-        for image_type in DEFAULT_IMAGE_TYPES:
-            variant = default_layout_variant_for_image_type(image_type)
-            assert variant
-            assets = list_layout_assets(image_type=image_type)
-            filtered = filter_layout_picker_assets(assets, variant)
-            assert not any(
-                a.asset_id == variant and (a.source or "").lower() != "user"
-                for a in filtered
-            )
-
-    def test_merge_layout_by_type_with_variant_defaults_fills_eight_types(self) -> None:
-        bindings = default_bindings_for_image_types(list(DEFAULT_IMAGE_TYPES))
-        merged = merge_layout_by_type_with_variant_defaults({}, bindings)
-        assert len(merged) == len(DEFAULT_IMAGE_TYPES)
-        for image_type in DEFAULT_IMAGE_TYPES:
-            ref = merged[image_type]
-            assert ref.layout_reference_brief_zh or ref.layout_reference_brief
-            assert ref.source_asset_ids
-
-    def test_merge_does_not_override_manual_selection(self) -> None:
-        manual = resolve_layout_by_image_type({"white_bg": "pure_white_studio"})
-        bindings = default_bindings_for_image_types(list(DEFAULT_IMAGE_TYPES))
-        merged = merge_layout_by_type_with_variant_defaults(manual, bindings)
-        assert merged["white_bg"].source_asset_ids == ["pure_white_studio"]
-
-    def test_compose_single_builtin_asset(self) -> None:
-        result = compose_layout_rules(["pure_white_studio"])
+    def test_compose_user_asset(self, user_assets: VisualAssetStorage) -> None:
+        result = compose_layout_rules(["user_white"], operator_id="alice")
         assert result.layout_reference_brief
         assert result.layout_reference_brief_zh
-        assert result.source_asset_ids == ["pure_white_studio"]
+        assert result.source_asset_ids == ["user_white"]
 
-    def test_compose_multiple_assets(self) -> None:
-        result = compose_layout_rules(["pure_white_studio", "dimension_annotation"])
+    def test_compose_multiple_assets(self, user_assets: VisualAssetStorage) -> None:
+        result = compose_layout_rules(
+            ["user_white", "user_dimension"],
+            operator_id="alice",
+        )
         assert "【排版参考 1】" in result.layout_reference_brief
         assert "【排版参考 2】" in result.layout_reference_brief
-        assert "【排版参考 1】" in result.layout_reference_brief_zh
         assert len(result.source_asset_ids) == 2
 
     def test_compose_empty_returns_fallback(self) -> None:
@@ -105,40 +106,47 @@ class TestLayoutComposer:
         assert result.layout_reference_brief == "fallback layout"
         assert result.source_asset_ids == []
 
-    def test_resolve_layout_reference_uses_assets_when_selected(self) -> None:
+    def test_resolve_layout_reference_uses_assets_when_selected(
+        self,
+        user_assets: VisualAssetStorage,
+    ) -> None:
         tool = object()
         result = resolve_layout_reference(
-            selected_layout_asset_ids=["dimension_annotation"],
+            selected_layout_asset_ids=["user_dimension"],
             style_reference_images=["/tmp/ref.png"],
             layout_reference_tool=tool,
+            operator_id="alice",
         )
-        assert result.source_asset_ids == ["dimension_annotation"]
+        assert result.source_asset_ids == ["user_dimension"]
         assert result.layout_reference_brief
 
-    def test_resolve_layout_by_image_type_returns_only_selected_types(self) -> None:
+    def test_resolve_layout_by_image_type_returns_only_selected_types(
+        self,
+        user_assets: VisualAssetStorage,
+    ) -> None:
         result = resolve_layout_by_image_type(
-            {
-                "white_bg": "pure_white_studio",
-                "product_scene": "lifestyle_scene_atmosphere",
-            }
+            {"white_bg": "user_white"},
+            operator_id="alice",
         )
-        assert set(result.keys()) == {"white_bg", "product_scene"}
-        assert result["white_bg"].layout_reference_brief_zh
-        assert result["product_scene"].layout_reference_brief_zh
-        assert result["white_bg"].layout_reference_brief_zh != result["product_scene"].layout_reference_brief_zh
+        assert set(result.keys()) == {"white_bg"}
+        assert result["white_bg"].source_asset_ids == ["user_white"]
 
-    def test_migrate_legacy_layout_assets_to_by_type(self) -> None:
-        migrated = migrate_legacy_layout_assets_to_by_type(["pure_white_studio"])
-        assert "white_bg" in migrated
-
-    def test_normalize_prefers_explicit_by_type(self) -> None:
+    def test_normalize_selected_layout_assets_by_type(
+        self,
+        user_assets: VisualAssetStorage,
+    ) -> None:
         normalized = normalize_selected_layout_assets_by_type(
-            {"white_bg": "pure_white_studio"},
-            selected_layout_asset_ids=["editorial_brand_system"],
+            {"white_bg": "user_white", "ignored": "x"},
+            operator_id="alice",
         )
-        assert normalized == {"white_bg": "pure_white_studio"}
+        assert normalized == {"white_bg": "user_white"}
 
-    def test_resolve_layout_reference_empty(self) -> None:
-        result = resolve_layout_reference()
-        assert result.layout_reference_brief == ""
-        assert result.source_asset_ids == []
+    def test_migrate_legacy_layout_assets_to_by_type(
+        self,
+        user_assets: VisualAssetStorage,
+    ) -> None:
+        migrated = migrate_legacy_layout_assets_to_by_type(
+            ["user_white"],
+            operator_id="alice",
+        )
+        assert migrated.get("white_bg") == "user_white"

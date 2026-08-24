@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from src.listing.image_generation.plan_description_format import (
+from backend.app.domain.image_generation.plan_description_format import (
     DESCRIPTION_SECTIONS,
     apply_layout_brief_to_description,
     compose_plan_description,
@@ -166,6 +166,43 @@ class TestApplyLayoutBriefToDescription:
         assert "左右分屏" in result
         assert "ON-IMAGE" not in result
         assert "【氛围】\n暖色侧光" in result
+        assert "产品居中" in result
+
+    def test_dedupes_when_llm_already_pasted_template_brief(self) -> None:
+        from backend.app.domain.image_generation.plan_description_format import (
+            strip_embedded_layout_brief,
+        )
+
+        layout_brief = (
+            "模板描述:\n"
+            "画布：横向，4 块照片/产品面板。\n\n"
+            "模板分区:\n"
+            "- photo_panel_1[product/rounded_rect]: x=6 y=15 w=17 h=35；圆角\n"
+            "- photo_panel_2[product/rounded_rect]: x=27 y=15 w=17 h=35；圆角\n"
+            "- bottom_brand_bar[text/rect]: x=0 y=70 w=100 h=10；品牌栏"
+        )
+        # LLM pasted nearly the same brief with slightly different bbox h=
+        llm_subject = (
+            "模板描述:\n"
+            "画布：横向，4 块照片/产品面板。\n\n"
+            "模板分区:\n"
+            "- photo_panel_1[product/rounded_rect]: x=6 y=15 w=17 h=35；圆角\n"
+            "- photo_panel_2[product/rounded_rect]: x=27 y=15 w=17 h=35；圆角\n"
+            "- bottom_brand_bar[text/rect]: x=0 y=70 w=100 h=30；品牌栏\n"
+            "产品约占各面板高度 70%"
+        )
+        assert "产品约占" in strip_embedded_layout_brief(llm_subject)
+        description = (
+            f"【主体位置】\n{llm_subject}\n\n"
+            "【背景元素】\n场景1：厨房\n\n"
+            "【氛围】\n柔光"
+        )
+        result = apply_layout_brief_to_description(description, layout_brief)
+        assert result.count("模板描述:") == 1
+        assert result.count("模板分区:") == 1
+        assert "h=10" in result  # authoritative brief wins
+        assert "产品约占各面板高度 70%" in result
+        assert "【背景元素】" in result
 
     def test_layout_brief_for_subject_position_strips_policy_and_prefix(self) -> None:
         layout_brief = "布局要求：\n\n编辑风单场景构图。\n\nON-IMAGE 文案策略（关键）：\n- 禁止占位"
