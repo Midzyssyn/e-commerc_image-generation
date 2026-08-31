@@ -16,7 +16,7 @@ from backend.app.domain.image_generation.dto import (
     ProductImageRequest,
     StyleProfile,
 )
-from backend.app.domain.image_generation.prompt_agent import PROMPT_PATH, PromptAgent
+from backend.app.domain.image_generation.prompt.prompt_agent import PROMPT_PATH, PromptAgent
 from backend.app.domain.image_generation.workflow import _plan_driven_layout_and_prompt
 
 

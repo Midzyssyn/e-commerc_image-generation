@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Any, Callable, List, Optional, Sequence, Set, TYPE_CHECKING
 
 from backend.app.domain.shared.settings import get_image_generation_settings, resolve_path, Settings
-from backend.app.domain.image_generation.creative_planning_tool import CreativePlanningTool
+from backend.app.domain.image_generation.planning.creative_planning_tool import CreativePlanningTool
 from backend.app.domain.image_generation.dto import (
     CreativePlanningResult,
     GeneratedImageItem,
@@ -23,68 +23,68 @@ from backend.app.domain.image_generation.dto import (
     StyleProfile,
     StyleReferenceEditState,
 )
-from backend.app.domain.image_generation.mode_registry import (
+from backend.app.domain.image_generation.registry.mode_registry import (
     image_types_for_mode,
     images_per_type_for_mode,
     label_for_image_type,
     normalize_generation_mode,
     output_collection_for_mode,
 )
-from backend.app.domain.image_generation.size_profile_loader import (
+from backend.app.domain.image_generation.size.size_profile_loader import (
     profiles_for_plan_item,
     resolve_size_profiles_for_request,
     size_profile_at_index,
 )
-from backend.app.domain.image_generation.dynamic_form import resolve_slot_inputs
-from backend.app.domain.image_generation.human_revision import (
+from backend.app.domain.image_generation.template.dynamic_form import resolve_slot_inputs
+from backend.app.domain.image_generation.prompt.human_revision import (
     human_revision_active_for_variant,
     resolve_final_prompt,
 )
-from backend.app.domain.image_generation.image_generation_tool import ImageGenerationTool
-from backend.app.domain.image_generation.image_loader import resolve_product_images, resolve_style_images
-from backend.app.domain.image_generation.layout_prompt_renderer import (
+from backend.app.domain.image_generation.generation.image_generation_tool import ImageGenerationTool
+from backend.app.domain.image_generation.generation.image_loader import resolve_product_images, resolve_style_images
+from backend.app.domain.image_generation.layout.layout_prompt_renderer import (
     append_layout_rule_to_prompt,
     render_layout_brief_to_en,
 )
-from backend.app.domain.image_generation.copy_slots import (
+from backend.app.domain.image_generation.template.copy_slots import (
     build_copy_slots,
     build_region_copy_assignments,
 )
-from backend.app.domain.image_generation.layout_regions import (
+from backend.app.domain.image_generation.layout.layout_regions import (
     COORDINATE_GRID_MARKER,
     count_photo_panels,
     render_regions_to_layout_en,
     render_structure_prompts,
     STRUCTURE_PROMPT_MARKER,
 )
-from backend.app.domain.image_generation.marketplace_registry import get_marketplace
-from backend.app.domain.image_generation.product_analysis_tool import (
+from backend.app.domain.image_generation.registry.marketplace_registry import get_marketplace
+from backend.app.domain.image_generation.planning.product_analysis_tool import (
     description_has_panel_markers,
     panel_unit_prefix,
 )
-from backend.app.domain.image_generation.product_scale import (
+from backend.app.domain.image_generation.prompt.product_scale import (
     append_creative_plan_update_to_prompt,
     append_iteration_edit_role_to_prompt,
     append_reference_role_to_prompt,
     append_scale_rule_to_prompt,
     append_style_reference_role_to_prompt,
 )
-from backend.app.domain.image_generation.forbidden_elements import append_forbidden_elements_to_prompt
-from backend.app.domain.image_generation.dimension_annotation_rules import (
+from backend.app.domain.image_generation.prompt.forbidden_elements import append_forbidden_elements_to_prompt
+from backend.app.domain.image_generation.prompt.dimension_annotation_rules import (
     append_dimension_annotation_lock_to_prompt,
 )
-from backend.app.domain.image_generation.reference_image_router import (
+from backend.app.domain.image_generation.generation.reference_image_router import (
     ReferencePromptMode,
     resolve_generation_ref_paths,
 )
-from backend.app.domain.image_generation.slot_dimensions import resolve_slot_dimensions
-from backend.app.domain.image_generation.template_copy import append_copy_rule_to_prompt
+from backend.app.domain.image_generation.size.slot_dimensions import resolve_slot_dimensions
+from backend.app.domain.image_generation.template.template_copy import append_copy_rule_to_prompt
 from backend.app.domain.image_generation.plan_variants import PlanVariantTask, expand_plan_items
 from backend.app.domain.image_generation.planner import ProductImagePlanner
-from backend.app.domain.image_generation.prompt_agent import PromptAgent
-from backend.app.domain.image_generation.style_loader import merge_styles_with_edit_state
-from backend.app.domain.image_generation.style_reference_renderer import resolve_request_style_reference_paths
-from backend.app.domain.image_generation.template_loader import (
+from backend.app.domain.image_generation.prompt.prompt_agent import PromptAgent
+from backend.app.domain.image_generation.style.style_loader import merge_styles_with_edit_state
+from backend.app.domain.image_generation.style.style_reference_renderer import resolve_request_style_reference_paths
+from backend.app.domain.image_generation.template.template_loader import (
     render_prompt_template,
     resolve_effective_layout_rules,
     resolve_for_image_type,
@@ -155,7 +155,7 @@ class _SlotGenerationResult:
 def _style_profile_for_request(request: ProductImageRequest) -> StyleProfile:
     edit_raw = request.style_edit_state or {}
     edit_state = StyleReferenceEditState.from_dict(edit_raw) if edit_raw else None
-    from backend.app.domain.image_generation.style_loader import has_uploaded_brand_palette
+    from backend.app.domain.image_generation.style.style_loader import has_uploaded_brand_palette
 
     if edit_state and has_uploaded_brand_palette(edit_state):
         return merge_styles_with_edit_state([], edit_state)
@@ -397,7 +397,7 @@ def _layout_rules_for_request_slot(
     asset_id = str((request.selected_layout_assets_by_type or {}).get(image_type) or "").strip()
     if not asset_id:
         return None
-    from backend.app.domain.image_generation.layout_dsl_loader import get_layout_asset
+    from backend.app.domain.image_generation.layout.layout_dsl_loader import get_layout_asset
 
     try:
         asset = get_layout_asset(
@@ -427,7 +427,7 @@ def _layout_en_block_for_slot(
     freeform layout prose into STRUCTURE. Freeform fragment path only when regions absent.
     """
     del llm, settings
-    from backend.app.domain.image_generation.layout_dsl_loader import get_layout_asset
+    from backend.app.domain.image_generation.layout.layout_dsl_loader import get_layout_asset
 
     human_text = sanitize_layout_rules_text(
         request.human_revision.slot_layout_rules_text.get(image_type, "").strip()
@@ -943,7 +943,7 @@ class ProductImageWorkflow:
 
     def plan_only(self, request: ProductImageRequest) -> CreativePlanningResult:
         """Run creative planning step only."""
-        from backend.app.domain.image_generation.shop_layout_pack_service import (
+        from backend.app.domain.image_generation.layout.shop_layout_pack_service import (
             expand_selected_shop_layout,
         )
 

@@ -2,18 +2,18 @@
 
 from __future__ import annotations
 
-from backend.app.domain.image_generation.api_size_resolver import (
+from backend.app.domain.image_generation.size.api_size_resolver import (
     DEFAULT_SEEDREAM_MIN_PIXELS,
     resolve_api_canvas,
 )
-from backend.app.domain.image_generation.export_processor import ExportProcessor
-from backend.app.domain.image_generation.provider_capability_loader import resolve_capability
-from backend.app.domain.image_generation.size_models import (
+from backend.app.domain.image_generation.generation.export_processor import ExportProcessor
+from backend.app.domain.image_generation.size.provider_capability_loader import resolve_capability
+from backend.app.domain.image_generation.size.size_models import (
     DeliveryConfig,
     ExportStrategy,
     ImageUsage,
 )
-from backend.app.domain.image_generation.size_planner import SizePlanner, apply_pipeline
+from backend.app.domain.image_generation.size.size_planner import SizePlanner, apply_pipeline
 
 
 def _planner() -> SizePlanner:

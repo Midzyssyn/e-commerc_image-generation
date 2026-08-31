@@ -5,7 +5,7 @@ from __future__ import annotations
 from unittest.mock import MagicMock, patch
 
 from backend.app.domain.image_generation.dto import HumanRevision, LayoutAsset, ProductImageRequest
-from backend.app.domain.image_generation.product_scale import layout_template_role_prompt
+from backend.app.domain.image_generation.prompt.product_scale import layout_template_role_prompt
 from backend.app.domain.image_generation.workflow import (
     _finalize_generation_prompt,
     _resolve_refs_for_slot,
@@ -35,7 +35,7 @@ class TestLayoutTemplateVisualRef:
         )
 
         with patch(
-            "backend.app.domain.image_generation.layout_dsl_loader.get_layout_asset",
+            "backend.app.domain.image_generation.layout.layout_dsl_loader.get_layout_asset",
             return_value=asset,
         ), patch(
             "backend.app.domain.image_generation.workflow.resolve_product_images",
@@ -73,7 +73,7 @@ class TestLayoutTemplateVisualRef:
         )
 
         with patch(
-            "backend.app.domain.image_generation.layout_dsl_loader.get_layout_asset",
+            "backend.app.domain.image_generation.layout.layout_dsl_loader.get_layout_asset",
             return_value=asset,
         ), patch(
             "backend.app.domain.image_generation.workflow.resolve_product_images",
@@ -121,7 +121,7 @@ class TestLayoutTemplateVisualRef:
             return [MagicMock(data=b"P", mime_type="image/png")]
 
         with patch(
-            "backend.app.domain.image_generation.layout_dsl_loader.get_layout_asset",
+            "backend.app.domain.image_generation.layout.layout_dsl_loader.get_layout_asset",
             return_value=asset,
         ), patch(
             "backend.app.domain.image_generation.workflow.resolve_product_images",

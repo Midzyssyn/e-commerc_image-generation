@@ -11,10 +11,10 @@ if str(ROOT) not in sys.path:
 
 from sqlalchemy import text
 
-from backend.app.domain.image_generation.custom_style_store import list_custom_styles
-from backend.app.domain.image_generation.planner_session_store import list_planner_sessions
-from backend.app.domain.image_generation.shop_layout_pack_store import ShopLayoutPackStore
-from backend.app.domain.image_generation.visual_asset_storage import VisualAssetStorage
+from backend.app.domain.image_generation.style.custom_style_store import list_custom_styles
+from backend.app.domain.image_generation.planning.planner_session_store import list_planner_sessions
+from backend.app.domain.image_generation.layout.shop_layout_pack_store import ShopLayoutPackStore
+from backend.app.domain.image_generation.layout.visual_asset_storage import VisualAssetStorage
 from backend.app.repositories.db import SessionLocal
 
 

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from backend.app.domain.image_generation.json_utils import extract_json_object
+from backend.app.domain.image_generation.utils.json_utils import extract_json_object
 
 
 class TestExtractJsonObject:

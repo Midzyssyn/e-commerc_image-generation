@@ -84,7 +84,7 @@ class SizeProfile:
         }
 
     def to_delivery_target(self) -> "DeliveryTarget":
-        from backend.app.domain.image_generation.size_models import DeliveryTarget
+        from backend.app.domain.image_generation.size.size_models import DeliveryTarget
 
         return DeliveryTarget.from_size_profile(self)
 
@@ -111,7 +111,7 @@ class ProductInfo:
     visual_identity_brief: str = ""
 
     def all_reference_paths(self) -> List[str]:
-        from backend.app.domain.image_generation.reference_image_router import all_analysis_reference_paths
+        from backend.app.domain.image_generation.generation.reference_image_router import all_analysis_reference_paths
 
         return all_analysis_reference_paths(self)
 
@@ -223,7 +223,7 @@ class ProductImageRequest:
     human_revision: HumanRevision = field(default_factory=HumanRevision)
 
     def to_product_info(self) -> ProductInfo:
-        from backend.app.domain.image_generation.reference_image_router import (
+        from backend.app.domain.image_generation.generation.reference_image_router import (
             detail_reference_paths_from_request,
             normalize_product_reference_paths,
         )
@@ -800,7 +800,7 @@ class CreativePlanningResult:
             if not isinstance(item, dict):
                 continue
             image_type = str(item.get("image_type") or "")
-            from backend.app.domain.image_generation.size_profile_loader import (
+            from backend.app.domain.image_generation.size.size_profile_loader import (
                 normalize_item_size_profiles,
             )
 

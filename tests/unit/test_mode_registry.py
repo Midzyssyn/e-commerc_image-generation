@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from backend.app.domain.image_generation.dto import DEFAULT_IMAGE_TYPES
-from backend.app.domain.image_generation.mode_registry import (
+from backend.app.domain.image_generation.registry.mode_registry import (
     APLUS_IMAGE_TYPES,
     creative_prompt_path_for_mode,
     defaults_yaml_for_mode,
@@ -13,8 +13,8 @@ from backend.app.domain.image_generation.mode_registry import (
     normalize_generation_mode,
     output_collection_for_mode,
 )
-from backend.app.domain.image_generation.slot_dimensions import default_dimensions_for_type
-from backend.app.domain.image_generation.template_loader import (
+from backend.app.domain.image_generation.size.slot_dimensions import default_dimensions_for_type
+from backend.app.domain.image_generation.template.template_loader import (
     get_default_template_id,
     list_templates,
 )

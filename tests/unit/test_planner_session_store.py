@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from backend.app.domain.image_generation.planner_session_store import (
+from backend.app.domain.image_generation.planning.planner_session_store import (
     PLANNER_HISTORY_UI_LIMIT,
     clear_planner_sessions,
     create_planner_session_id,
@@ -28,11 +28,11 @@ def planner_store_tmp(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     db_path = tmp_path / "planner_sessions.db"
     root_path = tmp_path / "planner_sessions"
     monkeypatch.setattr(
-        "backend.app.domain.image_generation.planner_session_store.PLANNER_SESSIONS_DB_PATH",
+        "backend.app.domain.image_generation.planning.planner_session_store.PLANNER_SESSIONS_DB_PATH",
         db_path,
     )
     monkeypatch.setattr(
-        "backend.app.domain.image_generation.planner_session_store.PLANNER_SESSIONS_ROOT",
+        "backend.app.domain.image_generation.planning.planner_session_store.PLANNER_SESSIONS_ROOT",
         root_path,
     )
     clear_planner_sessions()

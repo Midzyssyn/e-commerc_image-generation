@@ -8,21 +8,21 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from backend.app.domain.image_generation.dto import LayoutAsset
-from backend.app.domain.image_generation.mode_registry import (
+from backend.app.domain.image_generation.registry.mode_registry import (
     APLUS_IMAGE_TYPES,
     layout_pack_image_types_for_mode,
 )
-from backend.app.domain.image_generation.shop_layout_pack_service import (
+from backend.app.domain.image_generation.layout.shop_layout_pack_service import (
     ShopLayoutPackService,
     expand_selected_shop_layout,
 )
-from backend.app.domain.image_generation.shop_layout_pack_store import (
+from backend.app.domain.image_generation.layout.shop_layout_pack_store import (
     ShopLayoutPackStore,
     is_pack_complete,
     missing_image_types,
     normalize_shop_id,
 )
-from backend.app.domain.image_generation.visual_asset_storage import VisualAssetStorage
+from backend.app.domain.image_generation.layout.visual_asset_storage import VisualAssetStorage
 
 
 def _fake_extract_from_images(image_paths, display_name="", image_types=None, tags=None):
@@ -228,7 +228,7 @@ def test_delete_shop_cascades_assets(pack_env) -> None:
 
 
 def test_creative_planning_requires_complete_mapping(monkeypatch) -> None:
-    from backend.app.domain.image_generation.creative_planning_tool import CreativePlanningTool
+    from backend.app.domain.image_generation.planning.creative_planning_tool import CreativePlanningTool
     from backend.app.domain.image_generation.dto import ProductInfo
 
     tool = CreativePlanningTool()
@@ -244,7 +244,7 @@ def test_creative_planning_injects_layout_briefs_into_description(pack_env, monk
     """Complete pack with fragments fills layout_reference and merges into 【主体位置】."""
     from unittest.mock import MagicMock
 
-    from backend.app.domain.image_generation.creative_planning_tool import CreativePlanningTool
+    from backend.app.domain.image_generation.planning.creative_planning_tool import CreativePlanningTool
     from backend.app.domain.image_generation.dto import (
         ImagePlanItem,
         ProductAnalysis,
@@ -253,11 +253,11 @@ def test_creative_planning_injects_layout_briefs_into_description(pack_env, monk
 
     _, assets, service, tmp_path = pack_env
     monkeypatch.setattr(
-        "backend.app.domain.image_generation.layout_dsl_loader.user_layouts_root",
+        "backend.app.domain.image_generation.layout.layout_dsl_loader.user_layouts_root",
         lambda operator_id: Path(assets.layouts_root),
     )
     monkeypatch.setattr(
-        "backend.app.domain.image_generation.layout_dsl_loader.user_images_root",
+        "backend.app.domain.image_generation.layout.layout_dsl_loader.user_images_root",
         lambda operator_id: Path(assets.images_root),
     )
     pack = service.create_shop("店铺Plan")

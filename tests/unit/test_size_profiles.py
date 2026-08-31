@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 
 from backend.app.domain.image_generation.dto import ImagePlanItem, SizeProfile
-from backend.app.domain.image_generation.size_profile_loader import (
+from backend.app.domain.image_generation.size.size_profile_loader import (
     EXPECTED_APLUS_PROFILE_COUNT,
     load_default_aplus_size_profiles,
     normalize_item_size_profiles,
@@ -15,7 +15,7 @@ from backend.app.domain.image_generation.size_profile_loader import (
     seed_aplus_size_profiles_in_plan,
     size_profile_at_index,
 )
-from backend.app.domain.image_generation.slot_dimensions import resolve_slot_dimensions
+from backend.app.domain.image_generation.size.slot_dimensions import resolve_slot_dimensions
 
 
 def test_load_default_aplus_size_profiles():
@@ -149,7 +149,7 @@ def test_normalize_preserves_independent_heights():
 
 
 def test_main_auto_resolve_defaults_to_1200x1500():
-    from backend.app.domain.image_generation.image_size import resolve_slot_size_from_item
+    from backend.app.domain.image_generation.size.image_size import resolve_slot_size_from_item
 
     result = resolve_slot_size_from_item({"image_type": "white_bg"}, "white_bg")
     assert result.size_mode == "auto"
@@ -158,7 +158,7 @@ def test_main_auto_resolve_defaults_to_1200x1500():
 
 
 def test_aplus_auto_resolve_defaults_to_dual_profiles():
-    from backend.app.domain.image_generation.image_size import resolve_slot_size_from_item
+    from backend.app.domain.image_generation.size.image_size import resolve_slot_size_from_item
 
     result = resolve_slot_size_from_item(
         {"image_type": "aplus_selling_points"},
@@ -173,7 +173,7 @@ def test_aplus_auto_resolve_defaults_to_dual_profiles():
 
 
 def test_normalize_plan_dimensions_writes_main_and_aplus_defaults():
-    from backend.app.domain.image_generation.image_size import normalize_plan_dimensions
+    from backend.app.domain.image_generation.size.image_size import normalize_plan_dimensions
 
     plan = {
         "image_plan": [

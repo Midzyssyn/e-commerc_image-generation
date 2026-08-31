@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from backend.app.domain.image_generation.bulk_form_parser import (
+from backend.app.domain.image_generation.template.bulk_form_parser import (
     SlotFormContext,
     build_bulk_form_text,
     build_format_example,

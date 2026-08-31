@@ -236,6 +236,6 @@ class WanImageProvider(BaseImageProvider):
 
     @classmethod
     def capability_for(cls, settings: Any) -> "ProviderCapability":
-        from backend.app.domain.image_generation.provider_capability_loader import resolve_capability
+        from backend.app.domain.image_generation.size.provider_capability_loader import resolve_capability
 
         return resolve_capability(settings)

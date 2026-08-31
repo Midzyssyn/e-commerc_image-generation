@@ -6,7 +6,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from backend.app.domain.image_generation.layout_reference_tool import (
+from backend.app.domain.image_generation.planning.layout_reference_tool import (
     VLM_LAYOUT_PROMPT,
     LayoutReferenceTool,
 )
@@ -44,11 +44,11 @@ class TestLayoutReferenceTool:
 
         tool = LayoutReferenceTool(settings=mock_settings, vision_llm=MagicMock())
         with patch(
-            "backend.app.domain.image_generation.layout_reference_tool.resolve_style_images"
+            "backend.app.domain.image_generation.planning.layout_reference_tool.resolve_style_images"
         ) as mock_resolve:
             mock_resolve.return_value = [MagicMock()]
             with patch(
-                "backend.app.domain.image_generation.layout_reference_tool.analyze_images_parallel",
+                "backend.app.domain.image_generation.planning.layout_reference_tool.analyze_images_parallel",
                 return_value=(["顶部标题区，下方双栏网格布局。"], [None]),
             ) as mock_analyze:
                 result = tool.run([str(ref)])

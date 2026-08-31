@@ -8,15 +8,15 @@ import pytest
 import yaml
 
 from backend.app.domain.image_generation.dto import LayoutAsset
-from backend.app.domain.image_generation.layout_dsl_loader import (
+from backend.app.domain.image_generation.layout.layout_dsl_loader import (
     get_layout_asset,
     list_builtin_layout_assets,
     list_layout_assets,
     list_user_layout_assets,
     migrate_legacy_layout_assets,
 )
-from backend.app.domain.image_generation.visual_asset_storage import VisualAssetStorage
-from backend.app.domain.image_generation import layout_dsl_loader as layout_loader
+from backend.app.domain.image_generation.layout.visual_asset_storage import VisualAssetStorage
+from backend.app.domain.image_generation.layout import layout_dsl_loader as layout_loader
 
 
 @pytest.fixture

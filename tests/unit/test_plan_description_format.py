@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from backend.app.domain.image_generation.plan_description_format import (
+from backend.app.domain.image_generation.planning.plan_description_format import (
     DESCRIPTION_SECTIONS,
     apply_layout_brief_to_description,
     compose_plan_description,
@@ -169,7 +169,7 @@ class TestApplyLayoutBriefToDescription:
         assert "产品居中" in result
 
     def test_dedupes_when_llm_already_pasted_template_brief(self) -> None:
-        from backend.app.domain.image_generation.plan_description_format import (
+        from backend.app.domain.image_generation.planning.plan_description_format import (
             strip_embedded_layout_brief,
         )
 

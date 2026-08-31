@@ -8,7 +8,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from backend.app.domain.shared.llm.base_llm import ChatResponse
-from backend.app.domain.image_generation.bulk_form_parser import SlotFormContext, build_slot_form_contexts
+from backend.app.domain.image_generation.template.bulk_form_parser import SlotFormContext, build_slot_form_contexts
 from backend.app.domain.image_generation.dto import (
     CreativePlanningResult,
     DEFAULT_IMAGE_TYPES,
@@ -16,7 +16,7 @@ from backend.app.domain.image_generation.dto import (
     ProductAnalysis,
     ProductImageRequest,
 )
-from backend.app.domain.image_generation.template_form_fill_tool import (
+from backend.app.domain.image_generation.template.template_form_fill_tool import (
     TemplateFormFillTool,
     _build_template_copy_rules,
     _fill_is_incomplete,
@@ -24,14 +24,14 @@ from backend.app.domain.image_generation.template_form_fill_tool import (
     _warn_empty_copy_fields,
     _warn_missing_zh_hints,
 )
-from backend.app.domain.image_generation.template_copy_rules import (
+from backend.app.domain.image_generation.template.template_copy_rules import (
     SCHEMA_KEY_INPUTS,
     SCHEMA_KEY_INPUTS_ZH,
     list_bound_for,
     list_count_errors,
     missing_zh_errors,
 )
-from backend.app.domain.image_generation.template_loader import get_default_template_id, get_template
+from backend.app.domain.image_generation.template.template_loader import get_default_template_id, get_template
 
 
 def _slot_for_image_type(image_type: str, generation_mode: str | None = None) -> SlotFormContext:
@@ -684,7 +684,7 @@ class TestTemplateFormFillTool:
 
     def test_uses_llm_factory_when_llm_not_injected(self, mock_settings) -> None:
         with patch(
-            "backend.app.domain.image_generation.template_form_fill_tool.LLMFactory.create"
+            "backend.app.domain.image_generation.template.template_form_fill_tool.LLMFactory.create"
         ) as mock_create:
             mock_llm = MagicMock()
             mock_llm.chat.return_value = ChatResponse(

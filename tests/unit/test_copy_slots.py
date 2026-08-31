@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from backend.app.domain.image_generation.copy_slots import (
+from backend.app.domain.image_generation.template.copy_slots import (
     build_copy_slots,
     build_region_copy_assignments,
     description_has_copy_markers,
@@ -11,13 +11,13 @@ from backend.app.domain.image_generation.copy_slots import (
     value_for_slot,
 )
 from backend.app.domain.image_generation.dto import TemplateField
-from backend.app.domain.image_generation.layout_regions import render_regions_to_layout_en
-from backend.app.domain.image_generation.template_copy import (
+from backend.app.domain.image_generation.layout.layout_regions import render_regions_to_layout_en
+from backend.app.domain.image_generation.template.template_copy import (
     COPY_PLACEMENT_MARKER,
     COPY_SECTION_HEADER,
     format_user_copy_section,
 )
-from backend.app.domain.image_generation.template_loader import get_template
+from backend.app.domain.image_generation.template.template_loader import get_template
 
 
 class TestBuildCopySlots:

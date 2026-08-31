@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from backend.app.domain.image_generation.template_loader import (
+from backend.app.domain.image_generation.template.template_loader import (
     extract_fixed_layout_preview,
     get_template,
     list_templates,

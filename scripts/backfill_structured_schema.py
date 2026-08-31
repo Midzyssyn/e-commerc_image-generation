@@ -143,7 +143,7 @@ def backfill_sessions(db) -> dict[str, int]:  # type: ignore[no-untyped-def]
 
 
 def backfill_shop_items(db) -> int:  # type: ignore[no-untyped-def]
-    from backend.app.domain.image_generation.mode_registry import normalize_generation_mode
+    from backend.app.domain.image_generation.registry.mode_registry import normalize_generation_mode
     from backend.app.repositories.models import ShopLayoutPack, ShopLayoutPackItem
     from sqlalchemy import delete, select
 

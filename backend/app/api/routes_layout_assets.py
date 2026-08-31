@@ -9,12 +9,12 @@ from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel, Field
 
 from backend.app.domain.image_generation.dto import LayoutAsset
-from backend.app.domain.image_generation.layout_dsl_extractor import LayoutDslExtractor
-from backend.app.domain.image_generation.layout_dsl_loader import (
+from backend.app.domain.image_generation.layout.layout_dsl_extractor import LayoutDslExtractor
+from backend.app.domain.image_generation.layout.layout_dsl_loader import (
     get_layout_asset,
     list_layout_assets,
 )
-from backend.app.domain.image_generation.visual_asset_storage import VisualAssetStorage
+from backend.app.domain.image_generation.layout.visual_asset_storage import VisualAssetStorage
 from backend.app.steps.image.session_flow import DEFAULT_OPERATOR
 
 router = APIRouter(prefix="/layout-assets", tags=["layout-assets"])

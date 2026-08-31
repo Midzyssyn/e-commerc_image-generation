@@ -11,7 +11,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from backend.app.api.deps import db_session
-from backend.app.domain.image_generation.planner_session_store import (
+from backend.app.domain.image_generation.planning.planner_session_store import (
     get_planner_session,
     update_planner_session,
 )

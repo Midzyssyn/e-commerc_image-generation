@@ -7,8 +7,8 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from backend.app.domain.image_generation.dto import ImagePlanItem, ProductImageRequest, SizeProfile
-from backend.app.domain.image_generation.image_generation_tool import ImageGenerationTool
-from backend.app.domain.image_generation.mode_registry import APLUS_IMAGE_TYPES, images_per_type_for_mode
+from backend.app.domain.image_generation.generation.image_generation_tool import ImageGenerationTool
+from backend.app.domain.image_generation.registry.mode_registry import APLUS_IMAGE_TYPES, images_per_type_for_mode
 from backend.app.domain.image_generation.plan_variants import expand_plan_items
 from backend.app.domain.image_generation.product_image_pipeline import ProductImagePipeline
 from backend.app.domain.image_generation.workflow import ProductImageWorkflow
@@ -101,14 +101,14 @@ def test_aplus_generate_images_master_then_outpaint(mock_settings, tmp_path):
 
     from PIL import Image
 
-    from backend.app.domain.image_generation.api_size_resolver import resolve_api_canvas
+    from backend.app.domain.image_generation.size.api_size_resolver import resolve_api_canvas
     from backend.app.domain.image_generation.dto import (
         CreativePlanningResult,
         ProductAnalysis,
         PromptAgentResult,
     )
-    from backend.app.domain.image_generation.image_generation_tool import ImageGenerationTool
-    from backend.app.domain.image_generation.prompt_agent import PromptAgent
+    from backend.app.domain.image_generation.generation.image_generation_tool import ImageGenerationTool
+    from backend.app.domain.image_generation.prompt.prompt_agent import PromptAgent
     from backend.app.domain.image_generation.providers.base_image_provider import ImageGenerationResponse
 
     master_w, master_h, master_size, _ = resolve_api_canvas(1464, 600)

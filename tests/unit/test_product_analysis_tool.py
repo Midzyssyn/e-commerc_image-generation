@@ -7,7 +7,7 @@ from unittest.mock import MagicMock
 import pytest
 
 from backend.app.domain.image_generation.dto import ImagePlanItem, ProductInfo, StyleProfile
-from backend.app.domain.image_generation.product_analysis_tool import (
+from backend.app.domain.image_generation.planning.product_analysis_tool import (
     ProductAnalysisTool,
     _IMAGE_TYPE_CREATIVE_FOCUS,
     _build_image_type_rules,
@@ -143,7 +143,7 @@ class TestProductAnalysisToolUserContent:
         assert "禁止粘贴" in content or "禁止把 layout_intent" in content
 
     def test_compact_layout_intent_drops_region_grid(self) -> None:
-        from backend.app.domain.image_generation.product_analysis_tool import compact_layout_intent_zh
+        from backend.app.domain.image_generation.planning.product_analysis_tool import compact_layout_intent_zh
 
         brief = (
             "模板描述:\n四张图片横向等距排列。\n\n"
@@ -431,7 +431,7 @@ class TestPanelMarkerValidation:
         assert description_has_panel_markers(with_extra, "product_purpose", 3) is False
 
     def test_hard_constraints_forbid_n_plus_one(self) -> None:
-        from backend.app.domain.image_generation.product_analysis_tool import (
+        from backend.app.domain.image_generation.planning.product_analysis_tool import (
             _build_multi_panel_hard_constraints,
         )
 
@@ -452,7 +452,7 @@ class TestOperationStepsImageTypeRules:
         assert "仅本类型" in focus
 
     def test_steps_layout_requires_text_boxes(self) -> None:
-        from backend.app.domain.image_generation.layout_dsl_loader import get_layout_asset
+        from backend.app.domain.image_generation.layout.layout_dsl_loader import get_layout_asset
 
         layout = get_layout_asset("step_by_step_instruction")
         text = f"{layout.prompt_fragment}\n{layout.prompt_fragment_zh}"
@@ -472,7 +472,7 @@ class TestProductMaterialImageTypeRules:
         assert "仅本类型" in focus
 
     def test_material_layout_requires_unique_callouts(self) -> None:
-        from backend.app.domain.image_generation.layout_dsl_loader import get_layout_asset
+        from backend.app.domain.image_generation.layout.layout_dsl_loader import get_layout_asset
 
         layout = get_layout_asset("material_closeup_breakdown")
         text = f"{layout.prompt_fragment}\n{layout.prompt_fragment_zh}"

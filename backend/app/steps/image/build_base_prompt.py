@@ -68,7 +68,7 @@ def _run_prompt_agent(
     plan_description: str,
 ) -> dict[str, Any]:
     """Best-effort: if PromptAgent API differs, fall back is handled by caller."""
-    from backend.app.domain.image_generation.prompt_agent import PromptAgent
+    from backend.app.domain.image_generation.prompt.prompt_agent import PromptAgent
 
     agent = PromptAgent()
     # Prefer a simple generate-like method if present

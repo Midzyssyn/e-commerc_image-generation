@@ -7,9 +7,9 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from backend.app.domain.image_generation.dto import ProductInfo
-from backend.app.domain.image_generation.product_analysis_tool import ProductAnalysisTool
-from backend.app.domain.image_generation.product_identity import VLM_SINGLE_IMAGE_PROMPT
-from backend.app.domain.image_generation.style_analysis_tool import StyleAnalysisTool, VLM_STYLE_PROMPT
+from backend.app.domain.image_generation.planning.product_analysis_tool import ProductAnalysisTool
+from backend.app.domain.image_generation.planning.product_identity import VLM_SINGLE_IMAGE_PROMPT
+from backend.app.domain.image_generation.planning.style_analysis_tool import StyleAnalysisTool, VLM_STYLE_PROMPT
 
 
 @pytest.fixture
@@ -28,7 +28,7 @@ class TestProductAnalysisParallelIntegration:
 
         tool = ProductAnalysisTool(settings=mock_settings, llm=MagicMock(), vision_llm=MagicMock())
         with patch(
-            "backend.app.domain.image_generation.product_analysis_tool.analyze_images_parallel",
+            "backend.app.domain.image_generation.planning.product_analysis_tool.analyze_images_parallel",
             return_value=(["visual note"], [None]),
         ) as parallel_mock:
             result = tool.extract_visual_identity(
@@ -47,7 +47,7 @@ class TestProductAnalysisParallelIntegration:
 
         tool = ProductAnalysisTool(settings=mock_settings, llm=MagicMock(), vision_llm=MagicMock())
         with patch(
-            "backend.app.domain.image_generation.product_analysis_tool.analyze_images_parallel",
+            "backend.app.domain.image_generation.planning.product_analysis_tool.analyze_images_parallel",
             return_value=([None], ["401 Invalid API key"]),
         ):
             with pytest.raises(ValueError, match="参考图视觉分析失败: 401 Invalid API key"):
@@ -61,7 +61,7 @@ class TestProductAnalysisParallelIntegration:
 
         tool = ProductAnalysisTool(settings=mock_settings, llm=MagicMock(), vision_llm=MagicMock())
         with patch(
-            "backend.app.domain.image_generation.product_analysis_tool.analyze_images_parallel",
+            "backend.app.domain.image_generation.planning.product_analysis_tool.analyze_images_parallel",
             return_value=([None], [None]),
         ):
             with pytest.raises(ValueError, match="参考图视觉分析失败: 模型返回空内容"):
@@ -80,7 +80,7 @@ class TestStyleAnalysisParallelIntegration:
 
         tool = StyleAnalysisTool(settings=mock_settings, llm=MagicMock(), vision_llm=MagicMock())
         with patch(
-            "backend.app.domain.image_generation.style_analysis_tool.analyze_images_parallel",
+            "backend.app.domain.image_generation.planning.style_analysis_tool.analyze_images_parallel",
             return_value=(["warm lighting", "beige tones"], [None, None]),
         ) as parallel_mock:
             result = tool._extract_style_description(paths)
@@ -100,7 +100,7 @@ class TestStyleAnalysisParallelIntegration:
 
         tool = StyleAnalysisTool(settings=mock_settings, llm=MagicMock(), vision_llm=MagicMock())
         with patch(
-            "backend.app.domain.image_generation.style_analysis_tool.analyze_images_parallel",
+            "backend.app.domain.image_generation.planning.style_analysis_tool.analyze_images_parallel",
             return_value=([None, None], ["timeout", None]),
         ):
             with pytest.raises(ValueError, match="风格参考图分析失败: timeout"):

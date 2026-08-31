@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from backend.app.domain.image_generation.dynamic_form import default_inputs, validate_inputs
+from backend.app.domain.image_generation.template.dynamic_form import default_inputs, validate_inputs
 from backend.app.domain.image_generation.dto import TemplateField
 
 

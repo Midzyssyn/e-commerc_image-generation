@@ -8,7 +8,7 @@ import pytest
 from PIL import Image
 
 from backend.app.domain.image_generation.dto import ProductImageRequest, StyleReferenceEditState
-from backend.app.domain.image_generation.palette_from_image import (
+from backend.app.domain.image_generation.style.palette_from_image import (
     EXTRACTION_SOURCE_LOCAL,
     BrandUiPaletteExtraction,
     brand_ui_color_palette_description,
@@ -16,8 +16,8 @@ from backend.app.domain.image_generation.palette_from_image import (
     extract_palette_local,
     parse_palette_extraction_json,
 )
-from backend.app.domain.image_generation.product_scale import style_reference_role_prompt
-from backend.app.domain.image_generation.style_loader import (
+from backend.app.domain.image_generation.prompt.product_scale import style_reference_role_prompt
+from backend.app.domain.image_generation.style.style_loader import (
     has_uploaded_brand_palette,
     merge_styles_with_edit_state,
 )

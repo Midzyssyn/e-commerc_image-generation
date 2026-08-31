@@ -9,8 +9,8 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from backend.app.domain.shared.llm.base_llm import ChatResponse
-from backend.app.domain.image_generation.image_loader import ResolvedImage
-from backend.app.domain.image_generation.parallel_vision import (
+from backend.app.domain.image_generation.generation.image_loader import ResolvedImage
+from backend.app.domain.image_generation.planning.parallel_vision import (
     analyze_images_parallel,
     clamp_vlm_concurrency,
     configure_vlm_concurrency,
@@ -54,7 +54,7 @@ class TestAnalyzeImagesParallel:
         vision_llm = MagicMock()
         vision_llm.chat_with_image.return_value = ChatResponse(content="note-0", model="vlm")
 
-        with patch("backend.app.domain.image_generation.parallel_vision.ThreadPoolExecutor") as pool_cls:
+        with patch("backend.app.domain.image_generation.planning.parallel_vision.ThreadPoolExecutor") as pool_cls:
             notes, errors = analyze_images_parallel(
                 vision_llm, [_resolved(0)], "prompt", max_concurrency=3
             )
@@ -71,7 +71,7 @@ class TestAnalyzeImagesParallel:
             ChatResponse(content="b", model="vlm"),
         ]
 
-        with patch("backend.app.domain.image_generation.parallel_vision.ThreadPoolExecutor") as pool_cls:
+        with patch("backend.app.domain.image_generation.planning.parallel_vision.ThreadPoolExecutor") as pool_cls:
             notes, errors = analyze_images_parallel(
                 vision_llm,
                 [_resolved(0), _resolved(1)],

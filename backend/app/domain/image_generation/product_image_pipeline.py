@@ -7,9 +7,9 @@ from typing import Any, Callable, Dict, List, Optional, TYPE_CHECKING
 
 from backend.app.domain.shared.settings import load_settings, Settings
 from backend.app.domain.image_generation.dto import HumanRevision, ProductImageRequest, ProductImageWorkflowResult, SizeProfile
-from backend.app.domain.image_generation.mode_registry import normalize_generation_mode, task_label_for_mode
-from backend.app.domain.image_generation.size_profile_loader import parse_size_profiles
-from backend.app.domain.image_generation.layout_composer import (
+from backend.app.domain.image_generation.registry.mode_registry import normalize_generation_mode, task_label_for_mode
+from backend.app.domain.image_generation.size.size_profile_loader import parse_size_profiles
+from backend.app.domain.image_generation.layout.layout_composer import (
     allowed_image_types_for_mode,
     normalize_selected_layout_assets_by_type,
 )
@@ -74,8 +74,8 @@ class ProductImagePipeline:
         allowed_types = allowed_image_types_for_mode(mode)
         resolved_task = (task or "").strip() or task_label_for_mode(mode)
 
-        from backend.app.domain.image_generation.reference_image_router import normalize_product_reference_paths
-        from backend.app.domain.image_generation.shop_layout_pack_service import (
+        from backend.app.domain.image_generation.generation.reference_image_router import normalize_product_reference_paths
+        from backend.app.domain.image_generation.layout.shop_layout_pack_service import (
             expand_selected_shop_layout,
         )
 
@@ -130,7 +130,7 @@ class ProductImagePipeline:
             size_profiles=resolved_profiles,
         )
         if not request.style_reference_images:
-            from backend.app.domain.image_generation.style_reference_renderer import (
+            from backend.app.domain.image_generation.style.style_reference_renderer import (
                 resolve_request_style_reference_paths,
             )
 

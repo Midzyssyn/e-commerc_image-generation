@@ -7,16 +7,16 @@ from typing import Any, Optional
 from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel, Field
 
-from backend.app.domain.image_generation.custom_style_store import (
+from backend.app.domain.image_generation.style.custom_style_store import (
     delete_custom_style,
     get_custom_style,
     list_custom_styles,
     save_custom_style,
 )
-from backend.app.domain.image_generation.marketplace_registry import list_marketplaces
-from backend.app.domain.image_generation.size_profile_loader import load_default_aplus_size_profiles
-from backend.app.domain.image_generation.style_loader import get_style, list_styles
-from backend.app.domain.image_generation.style_reference_renderer import (
+from backend.app.domain.image_generation.registry.marketplace_registry import list_marketplaces
+from backend.app.domain.image_generation.size.size_profile_loader import load_default_aplus_size_profiles
+from backend.app.domain.image_generation.style.style_loader import get_style, list_styles
+from backend.app.domain.image_generation.style.style_reference_renderer import (
     build_edit_state_from_style_config,
     ensure_style_reference_path,
     get_custom_style_reference_description,
@@ -199,7 +199,7 @@ class SizeResolveBody(BaseModel):
 
 @router.post("/size-profiles/resolve")
 def resolve_size_profile(body: SizeResolveBody) -> dict[str, Any]:
-    from backend.app.domain.image_generation.image_size import (
+    from backend.app.domain.image_generation.size.image_size import (
         APLUS_PRESET_RATIOS,
         PRESET_RATIOS,
         TIER_PIXEL_BUDGETS,
@@ -234,6 +234,6 @@ def resolve_size_profile(body: SizeResolveBody) -> dict[str, Any]:
 
 @router.get("/hints")
 def get_impact_hints() -> dict[str, str]:
-    from backend.app.domain.image_generation.stage_impact_hints import PAGE_SECTION_HINTS
+    from backend.app.domain.image_generation.registry.stage_impact_hints import PAGE_SECTION_HINTS
 
     return dict(PAGE_SECTION_HINTS)

@@ -9,7 +9,7 @@ import pytest
 
 from backend.app.domain.shared.llm.base_llm import ChatResponse
 from backend.app.domain.image_generation.dto import LayoutReferenceResult
-from backend.app.domain.image_generation.layout_dsl_extractor import (
+from backend.app.domain.image_generation.layout.layout_dsl_extractor import (
     LayoutDslExtractor,
     LayoutDslParseError,
     LayoutDslRegionsError,

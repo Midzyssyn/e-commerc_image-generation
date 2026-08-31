@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from backend.app.domain.image_generation.dto import ProductImageRequest
-from backend.app.domain.image_generation.reference_image_router import (
+from backend.app.domain.image_generation.generation.reference_image_router import (
     all_analysis_reference_paths,
     normalize_product_reference_paths,
     reference_strategy_for_image_type,

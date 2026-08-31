@@ -141,7 +141,7 @@ class TestWorkflowLayoutRules(unittest.TestCase):
             operator_id="alice",
         )
         with patch(
-            "backend.app.domain.image_generation.layout_dsl_loader.get_layout_asset",
+            "backend.app.domain.image_generation.layout.layout_dsl_loader.get_layout_asset",
             return_value=asset,
         ):
             brief = _layout_brief_for_slot(planning, "white_bg", request)
@@ -194,7 +194,7 @@ class TestWorkflowLayoutRules(unittest.TestCase):
             operator_id="alice",
         )
         with patch(
-            "backend.app.domain.image_generation.layout_dsl_loader.get_layout_asset",
+            "backend.app.domain.image_generation.layout.layout_dsl_loader.get_layout_asset",
             return_value=asset,
         ):
             block = _layout_en_block_for_slot(planning, "white_bg", request)
@@ -230,7 +230,7 @@ class TestWorkflowLayoutRules(unittest.TestCase):
             ),
         )
         with patch(
-            "backend.app.domain.image_generation.layout_dsl_loader.get_layout_asset",
+            "backend.app.domain.image_generation.layout.layout_dsl_loader.get_layout_asset",
             return_value=asset,
         ):
             block = _layout_en_block_for_slot(planning, "usage_scenario", request)
@@ -264,7 +264,7 @@ class TestWorkflowLayoutRules(unittest.TestCase):
             operator_id="alice",
         )
         with patch(
-            "backend.app.domain.image_generation.layout_dsl_loader.get_layout_asset",
+            "backend.app.domain.image_generation.layout.layout_dsl_loader.get_layout_asset",
             return_value=asset,
         ):
             block = _layout_en_block_for_slot(planning, "usage_scenario", request)
@@ -293,7 +293,7 @@ class TestWorkflowLayoutRules(unittest.TestCase):
         asset = self._diagonal_asset()
         request = ProductImageRequest(product_name="Test", operator_id="alice")
         with patch(
-            "backend.app.domain.image_generation.layout_dsl_loader.get_layout_asset",
+            "backend.app.domain.image_generation.layout.layout_dsl_loader.get_layout_asset",
             return_value=asset,
         ) as mock_get:
             block = _layout_en_block_for_slot(planning, "usage_scenario", request)

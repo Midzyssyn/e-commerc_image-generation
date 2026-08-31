@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from backend.app.domain.image_generation.provider_capability_loader import (
+from backend.app.domain.image_generation.size.provider_capability_loader import (
     DEFAULT_MIN_PIXELS,
     resolve_capability,
 )

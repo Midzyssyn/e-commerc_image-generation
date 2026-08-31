@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 import yaml
 
-from backend.app.domain.image_generation import custom_style_store as store
+from backend.app.domain.image_generation.style import custom_style_store as store
 from backend.app.domain.image_generation.dto import StyleReferenceEditState
 
 

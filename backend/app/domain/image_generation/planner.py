@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from backend.app.domain.image_generation.dto import PLANNER_STEPS, PlannerOutput
-from backend.app.domain.image_generation.mode_registry import MODE_CONFIG
+from backend.app.domain.image_generation.registry.mode_registry import MODE_CONFIG
 
 _LEGACY_TASKS = frozenset(
     {

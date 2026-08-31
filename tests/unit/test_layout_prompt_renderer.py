@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import unittest
 
-from backend.app.domain.image_generation.layout_composer import compose_layout_from_variant
-from backend.app.domain.image_generation.layout_prompt_renderer import (
+from backend.app.domain.image_generation.layout.layout_composer import compose_layout_from_variant
+from backend.app.domain.image_generation.layout.layout_prompt_renderer import (
     LAYOUT_SECTION_HEADER,
     append_layout_rule_to_prompt,
     render_layout_brief_to_en,

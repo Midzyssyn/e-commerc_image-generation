@@ -4,9 +4,9 @@ from __future__ import annotations
 
 from fastapi import APIRouter, HTTPException, Query
 
-from backend.app.domain.image_generation.mode_registry import labels_for_mode, normalize_generation_mode
-from backend.app.domain.image_generation.shop_layout_pack_service import ShopLayoutPackService
-from backend.app.domain.image_generation.shop_layout_pack_store import ordered_image_types
+from backend.app.domain.image_generation.registry.mode_registry import labels_for_mode, normalize_generation_mode
+from backend.app.domain.image_generation.layout.shop_layout_pack_service import ShopLayoutPackService
+from backend.app.domain.image_generation.layout.shop_layout_pack_store import ordered_image_types
 from backend.app.schemas.shop_layout import (
     ShopLayoutCreateRequest,
     ShopLayoutIngestRequest,

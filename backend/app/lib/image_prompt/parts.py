@@ -4,17 +4,17 @@ from __future__ import annotations
 
 from typing import Any, Optional
 
-from backend.app.domain.image_generation.forbidden_elements import append_forbidden_elements_to_prompt
-from backend.app.domain.image_generation.layout_prompt_renderer import append_layout_rule_to_prompt
-from backend.app.domain.image_generation.layout_regions import COORDINATE_GRID_MARKER
-from backend.app.domain.image_generation.product_scale import (
+from backend.app.domain.image_generation.prompt.forbidden_elements import append_forbidden_elements_to_prompt
+from backend.app.domain.image_generation.layout.layout_prompt_renderer import append_layout_rule_to_prompt
+from backend.app.domain.image_generation.layout.layout_regions import COORDINATE_GRID_MARKER
+from backend.app.domain.image_generation.prompt.product_scale import (
     append_creative_plan_update_to_prompt,
     append_iteration_edit_role_to_prompt,
     append_reference_role_to_prompt,
     append_scale_rule_to_prompt,
     append_style_reference_role_to_prompt,
 )
-from backend.app.domain.image_generation.reference_image_router import ReferencePromptMode
+from backend.app.domain.image_generation.generation.reference_image_router import ReferencePromptMode
 
 
 def compute_finalize_parts(

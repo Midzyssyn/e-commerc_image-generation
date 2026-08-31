@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 from backend.app.domain.image_generation.dto import DEFAULT_IMAGE_TYPES, LayoutAsset
-from backend.app.domain.image_generation.layout_composer import (
+from backend.app.domain.image_generation.layout.layout_composer import (
     compose_layout_from_variant,
     compose_layout_rules,
     default_layout_variant_for_image_type,
@@ -19,8 +19,8 @@ from backend.app.domain.image_generation.layout_composer import (
     resolve_layout_by_image_type,
     resolve_layout_reference,
 )
-from backend.app.domain.image_generation.template_loader import default_bindings_for_image_types
-from backend.app.domain.image_generation.visual_asset_storage import VisualAssetStorage
+from backend.app.domain.image_generation.template.template_loader import default_bindings_for_image_types
+from backend.app.domain.image_generation.layout.visual_asset_storage import VisualAssetStorage
 
 
 @pytest.fixture
@@ -28,11 +28,11 @@ def user_assets(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> VisualAssetS
     layouts_root = tmp_path / "layouts" / "alice"
     images_root = tmp_path / "images" / "alice"
     monkeypatch.setattr(
-        "backend.app.domain.image_generation.layout_dsl_loader.user_layouts_root",
+        "backend.app.domain.image_generation.layout.layout_dsl_loader.user_layouts_root",
         lambda operator_id: layouts_root,
     )
     monkeypatch.setattr(
-        "backend.app.domain.image_generation.layout_dsl_loader.user_images_root",
+        "backend.app.domain.image_generation.layout.layout_dsl_loader.user_images_root",
         lambda operator_id: images_root,
     )
     storage = VisualAssetStorage(

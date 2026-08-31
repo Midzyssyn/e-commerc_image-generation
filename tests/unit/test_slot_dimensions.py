@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from backend.app.domain.image_generation.dto import ImagePlanItem
-from backend.app.domain.image_generation.slot_dimensions import (
+from backend.app.domain.image_generation.size.slot_dimensions import (
     default_dimensions_for_type,
     resolve_slot_dimensions,
 )

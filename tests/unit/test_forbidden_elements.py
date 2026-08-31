@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from backend.app.domain.image_generation.forbidden_elements import (
+from backend.app.domain.image_generation.prompt.forbidden_elements import (
     FORBIDDEN_SECTION_HEADER,
     append_forbidden_elements_to_prompt,
     forbidden_elements_prompt,

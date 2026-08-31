@@ -5,7 +5,7 @@ from __future__ import annotations
 from unittest.mock import MagicMock
 
 from backend.app.domain.shared.llm.base_llm import ChatResponse
-from backend.app.domain.image_generation.prompt_translator import PromptTranslator
+from backend.app.domain.image_generation.prompt.prompt_translator import PromptTranslator
 
 
 class TestPromptTranslator:

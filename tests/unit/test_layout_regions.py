@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from backend.app.domain.image_generation.layout_regions import (
+from backend.app.domain.image_generation.layout.layout_regions import (
     COORDINATE_GRID_MARKER,
     count_photo_panels,
     format_paired_layout_brief_zh,

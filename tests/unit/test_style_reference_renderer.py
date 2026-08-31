@@ -7,8 +7,8 @@ from pathlib import Path
 from PIL import Image
 
 from backend.app.domain.image_generation.dto import StyleReferenceEditState
-from backend.app.domain.image_generation.style_loader import get_style
-from backend.app.domain.image_generation.style_reference_renderer import (
+from backend.app.domain.image_generation.style.style_loader import get_style
+from backend.app.domain.image_generation.style.style_reference_renderer import (
     build_edit_state_from_style_config,
     ensure_style_reference_for_style_id,
     render_style_reference_image,

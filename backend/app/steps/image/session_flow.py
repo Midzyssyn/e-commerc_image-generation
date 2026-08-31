@@ -7,7 +7,7 @@ import json
 import logging
 from typing import Any, Optional
 
-from backend.app.domain.image_generation.bulk_form_parser import build_slot_form_contexts
+from backend.app.domain.image_generation.template.bulk_form_parser import build_slot_form_contexts
 from backend.app.domain.image_generation.dto import (
     CreativePlanningResult,
     HumanRevision,
@@ -15,14 +15,14 @@ from backend.app.domain.image_generation.dto import (
     SizeProfile,
     StyleReferenceEditState,
 )
-from backend.app.domain.image_generation.dynamic_form import validate_inputs
-from backend.app.domain.image_generation.human_revision import merge_slot_and_variant_notes
-from backend.app.domain.image_generation.palette_from_image import (
+from backend.app.domain.image_generation.template.dynamic_form import validate_inputs
+from backend.app.domain.image_generation.prompt.human_revision import merge_slot_and_variant_notes
+from backend.app.domain.image_generation.style.palette_from_image import (
     EXTRACTION_SOURCE_LOCAL,
     EXTRACTION_SOURCE_VISION,
     extract_brand_ui_palette,
 )
-from backend.app.domain.image_generation.planner_session_store import (
+from backend.app.domain.image_generation.planning.planner_session_store import (
     create_planner_session_id,
     delete_planner_session,
     get_planner_session,
@@ -30,15 +30,15 @@ from backend.app.domain.image_generation.planner_session_store import (
     save_planner_session,
     update_planner_session,
 )
-from backend.app.domain.image_generation.prompt_agent import PromptAgent
-from backend.app.domain.image_generation.prompt_translator import PromptTranslator
-from backend.app.domain.image_generation.style_loader import get_style, has_uploaded_brand_palette
-from backend.app.domain.image_generation.style_reference_renderer import (
+from backend.app.domain.image_generation.prompt.prompt_agent import PromptAgent
+from backend.app.domain.image_generation.prompt.prompt_translator import PromptTranslator
+from backend.app.domain.image_generation.style.style_loader import get_style, has_uploaded_brand_palette
+from backend.app.domain.image_generation.style.style_reference_renderer import (
     build_edit_state_from_style_config,
     ensure_style_reference_path,
     sanitize_style_reference_edit_state,
 )
-from backend.app.domain.image_generation.template_form_fill_tool import TemplateFormFillTool
+from backend.app.domain.image_generation.template.template_form_fill_tool import TemplateFormFillTool
 from backend.app.domain.image_generation.workflow import ProductImageWorkflow
 from backend.app.domain.shared.settings import load_settings
 from backend.app.lib.media_urls import path_to_media_url
@@ -632,9 +632,9 @@ def run_session_plan(session_id: str, operator_id: str = DEFAULT_OPERATOR) -> Im
     planning = workflow.plan_only(domain_req)
     plan_dict = planning.to_dict()
 
-    from backend.app.domain.image_generation.image_size import normalize_plan_dimensions
-    from backend.app.domain.image_generation.mode_registry import normalize_generation_mode
-    from backend.app.domain.image_generation.size_profile_loader import (
+    from backend.app.domain.image_generation.size.image_size import normalize_plan_dimensions
+    from backend.app.domain.image_generation.registry.mode_registry import normalize_generation_mode
+    from backend.app.domain.image_generation.size.size_profile_loader import (
         seed_aplus_size_profiles_in_plan,
     )
 
@@ -1098,7 +1098,7 @@ def run_session_generate(
                 db.commit()
         return snapshot_to_response(updated.id, updated.snapshot, operator_id=updated.operator_id), stages
 
-    from backend.app.domain.image_generation.image_size import normalize_plan_dimensions
+    from backend.app.domain.image_generation.size.image_size import normalize_plan_dimensions
 
     plan = normalize_plan_dimensions(dict(plan))
     snap["plan"] = plan

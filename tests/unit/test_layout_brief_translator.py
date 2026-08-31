@@ -8,7 +8,7 @@ from backend.app.domain.image_generation.dto import (
     LayoutReferenceResult,
     ProductAnalysis,
 )
-from backend.app.domain.image_generation.layout_brief_translator import resolve_layout_brief_for_image_type
+from backend.app.domain.image_generation.layout.layout_brief_translator import resolve_layout_brief_for_image_type
 
 
 def _minimal_planning(

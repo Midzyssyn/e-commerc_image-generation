@@ -9,7 +9,7 @@ from unittest.mock import MagicMock, patch
 from fastapi.testclient import TestClient
 
 from backend.app.domain.image_generation.dto import StyleReferenceEditState
-from backend.app.domain.image_generation.palette_from_image import BrandUiPaletteExtraction
+from backend.app.domain.image_generation.style.palette_from_image import BrandUiPaletteExtraction
 from backend.app.main import app
 from backend.app.repositories.db import init_db
 from backend.app.steps.image.session_flow import _build_domain_request

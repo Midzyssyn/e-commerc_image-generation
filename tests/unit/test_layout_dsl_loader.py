@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 
 from backend.app.domain.image_generation.dto import LayoutAsset
-from backend.app.domain.image_generation.layout_dsl_loader import (
+from backend.app.domain.image_generation.layout.layout_dsl_loader import (
     assert_parsed_asset_id_unchanged,
     compose_prompt_fragment_zh,
     layout_asset_to_yaml_text,

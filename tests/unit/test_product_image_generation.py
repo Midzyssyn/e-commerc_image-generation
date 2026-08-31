@@ -11,7 +11,7 @@ import pytest
 from PIL import Image
 
 from backend.app.domain.shared.llm.base_llm import ChatResponse
-from backend.app.domain.image_generation.creative_planning_tool import CreativePlanningTool
+from backend.app.domain.image_generation.planning.creative_planning_tool import CreativePlanningTool
 from backend.app.domain.image_generation.dto import (
     DEFAULT_IMAGE_TYPES,
     IMAGES_PER_TYPE,
@@ -23,7 +23,7 @@ from backend.app.domain.image_generation.dto import (
     ProductInfo,
     StyleProfile,
 )
-from backend.app.domain.image_generation.visual_asset_storage import VisualAssetStorage
+from backend.app.domain.image_generation.layout.visual_asset_storage import VisualAssetStorage
 
 # Uploaded brand palette metadata required by _style_profile_for_request (no shop YAML fallback).
 _UPLOADED_BRAND_STYLE_EDIT = {
@@ -38,16 +38,16 @@ _UPLOADED_BRAND_STYLE_EDIT = {
 
 def _seed_complete_layout_pack(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> dict[str, str]:
     """Create one user LayoutAsset per layout-pack slot (includes product_purpose)."""
-    from backend.app.domain.image_generation.mode_registry import layout_pack_image_types_for_mode
+    from backend.app.domain.image_generation.registry.mode_registry import layout_pack_image_types_for_mode
 
     layouts_root = tmp_path / "layouts" / "alice"
     images_root = tmp_path / "images" / "alice"
     monkeypatch.setattr(
-        "backend.app.domain.image_generation.layout_dsl_loader.user_layouts_root",
+        "backend.app.domain.image_generation.layout.layout_dsl_loader.user_layouts_root",
         lambda operator_id: layouts_root,
     )
     monkeypatch.setattr(
-        "backend.app.domain.image_generation.layout_dsl_loader.user_images_root",
+        "backend.app.domain.image_generation.layout.layout_dsl_loader.user_images_root",
         lambda operator_id: images_root,
     )
     storage = VisualAssetStorage(
@@ -90,7 +90,7 @@ def _seed_complete_layout_pack(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) 
         )
         mapping[image_type] = asset_id
     return mapping
-from backend.app.domain.image_generation.image_generation_tool import ImageGenerationTool
+from backend.app.domain.image_generation.generation.image_generation_tool import ImageGenerationTool
 from backend.app.domain.image_generation.plan_variants import expand_plan_items
 from backend.app.domain.image_generation.planner import ProductImagePlanner
 from backend.app.domain.image_generation.product_image_pipeline import run_product_image_generation
@@ -197,7 +197,7 @@ class TestCreativePlanningTool:
 
         tool = CreativePlanningTool(settings=mock_settings, llm=mock_llm)
         with patch(
-            "backend.app.domain.image_generation.product_analysis_tool.ProductAnalysisTool.extract_visual_identity",
+            "backend.app.domain.image_generation.planning.product_analysis_tool.ProductAnalysisTool.extract_visual_identity",
             return_value="详细视觉锁定文档",
         ):
             result = tool.run(
@@ -247,7 +247,7 @@ class TestCreativePlanningTool:
             mood="professional",
         )
         with patch(
-            "backend.app.domain.image_generation.product_analysis_tool.ProductAnalysisTool.extract_visual_identity",
+            "backend.app.domain.image_generation.planning.product_analysis_tool.ProductAnalysisTool.extract_visual_identity",
             return_value="详细视觉锁定文档",
         ):
             tool.run(
@@ -278,7 +278,7 @@ class TestCreativePlanningTool:
 
         tool = CreativePlanningTool(settings=mock_settings, llm=mock_llm)
         with patch(
-            "backend.app.domain.image_generation.product_analysis_tool.ProductAnalysisTool.extract_visual_identity",
+            "backend.app.domain.image_generation.planning.product_analysis_tool.ProductAnalysisTool.extract_visual_identity",
             return_value="详细视觉锁定文档",
         ):
             tool.run(
@@ -307,7 +307,7 @@ class TestCreativePlanningTool:
 
         tool = CreativePlanningTool(settings=mock_settings, llm=mock_llm)
         with patch(
-            "backend.app.domain.image_generation.product_analysis_tool.ProductAnalysisTool.extract_visual_identity",
+            "backend.app.domain.image_generation.planning.product_analysis_tool.ProductAnalysisTool.extract_visual_identity",
             return_value="详细视觉锁定文档",
         ):
             result = tool.run(
@@ -346,7 +346,7 @@ class TestCreativePlanningTool:
 
         tool = CreativePlanningTool(settings=mock_settings, llm=mock_llm)
         with patch(
-            "backend.app.domain.image_generation.product_analysis_tool.ProductAnalysisTool.extract_visual_identity",
+            "backend.app.domain.image_generation.planning.product_analysis_tool.ProductAnalysisTool.extract_visual_identity",
             return_value="详细视觉锁定文档",
         ):
             result = tool.run(
@@ -399,7 +399,7 @@ class TestProductImageWorkflow:
 
         creative = CreativePlanningTool(settings=mock_settings, llm=mock_llm)
         from backend.app.domain.image_generation.dto import CreativePlanningResult, ProductAnalysis, ImagePlanItem
-        from backend.app.domain.image_generation.prompt_agent import PromptAgent
+        from backend.app.domain.image_generation.prompt.prompt_agent import PromptAgent
 
         planning = CreativePlanningResult(
             product_analysis=ProductAnalysis(
@@ -428,7 +428,7 @@ class TestProductImageWorkflow:
         )
 
         prompt_agent = PromptAgent(settings=mock_settings, llm=mock_llm)
-        from backend.app.domain.image_generation.image_generation_tool import ImageGenerationTool
+        from backend.app.domain.image_generation.generation.image_generation_tool import ImageGenerationTool
 
         image_tool = ImageGenerationTool(settings=mock_settings, output_dir=tmp_path)
         image_tool._provider = mock_provider
@@ -491,7 +491,7 @@ class TestImageGenerationToolPreResolve:
 
         resolved = [(b"jpeg-bytes", "image/jpeg")]
         with patch(
-            "backend.app.domain.image_generation.image_generation_tool.resolve_product_images"
+            "backend.app.domain.image_generation.generation.image_generation_tool.resolve_product_images"
         ) as mock_resolve:
             tool.generate_image(
                 prompt="test prompt",
@@ -538,7 +538,7 @@ class TestProductImageWorkflowOptimizations:
 
     def test_generate_images_skips_variants(self, mock_settings, tmp_path: Path) -> None:
         from backend.app.domain.image_generation.dto import CreativePlanningResult, PromptAgentResult
-        from backend.app.domain.image_generation.prompt_agent import PromptAgent
+        from backend.app.domain.image_generation.prompt.prompt_agent import PromptAgent
 
         mock_llm = MagicMock()
         prompt_agent = PromptAgent(settings=mock_settings, llm=mock_llm)
@@ -588,7 +588,7 @@ class TestProductImageWorkflowOptimizations:
         self, mock_settings, tmp_path: Path
     ) -> None:
         from backend.app.domain.image_generation.dto import CreativePlanningResult, ProductAnalysis, PromptAgentResult
-        from backend.app.domain.image_generation.prompt_agent import PromptAgent
+        from backend.app.domain.image_generation.prompt.prompt_agent import PromptAgent
 
         mock_llm = MagicMock()
         prompt_agent = PromptAgent(settings=mock_settings, llm=mock_llm)
@@ -660,7 +660,7 @@ class TestProductImageWorkflowOptimizations:
         self, mock_settings, tmp_path: Path
     ) -> None:
         from backend.app.domain.image_generation.dto import PromptAgentResult
-        from backend.app.domain.image_generation.prompt_agent import PromptAgent
+        from backend.app.domain.image_generation.prompt.prompt_agent import PromptAgent
 
         mock_llm = MagicMock()
         prompt_agent = PromptAgent(settings=mock_settings, llm=mock_llm)
@@ -712,7 +712,7 @@ class TestProductImageWorkflowOptimizations:
         self, mock_settings, tmp_path: Path
     ) -> None:
         from backend.app.domain.image_generation.dto import PromptAgentResult
-        from backend.app.domain.image_generation.prompt_agent import PromptAgent
+        from backend.app.domain.image_generation.prompt.prompt_agent import PromptAgent
 
         mock_llm = MagicMock()
         prompt_agent = PromptAgent(settings=mock_settings, llm=mock_llm)
@@ -763,7 +763,7 @@ class TestProductImageWorkflowOptimizations:
         self, mock_settings, tmp_path: Path
     ) -> None:
         from backend.app.domain.image_generation.dto import PromptAgentResult
-        from backend.app.domain.image_generation.prompt_agent import PromptAgent
+        from backend.app.domain.image_generation.prompt.prompt_agent import PromptAgent
 
         mock_llm = MagicMock()
         prompt_agent = PromptAgent(settings=mock_settings, llm=mock_llm)
@@ -819,7 +819,7 @@ class TestProductImageWorkflowOptimizations:
 
     def _setup_workflow(self, mock_settings, tmp_path: Path):
         from backend.app.domain.image_generation.dto import PromptAgentResult
-        from backend.app.domain.image_generation.prompt_agent import PromptAgent
+        from backend.app.domain.image_generation.prompt.prompt_agent import PromptAgent
 
         mock_llm = MagicMock()
         prompt_agent = PromptAgent(settings=mock_settings, llm=mock_llm)
@@ -873,7 +873,7 @@ class TestProductImageWorkflowOptimizations:
         self, mock_settings, tmp_path: Path
     ) -> None:
         from backend.app.domain.image_generation.dto import PromptAgentResult
-        from backend.app.domain.image_generation.template_copy import NO_COPY_MARKER
+        from backend.app.domain.image_generation.template.template_copy import NO_COPY_MARKER
 
         workflow, prompt_agent, _prompt_result, mock_provider, ref, planning = self._setup_workflow(
             mock_settings, tmp_path
@@ -912,7 +912,7 @@ class TestProductImageWorkflowOptimizations:
     def test_generate_images_appends_no_copy_rule_when_inputs_empty(
         self, mock_settings, tmp_path: Path
     ) -> None:
-        from backend.app.domain.image_generation.template_copy import NO_COPY_MARKER
+        from backend.app.domain.image_generation.template.template_copy import NO_COPY_MARKER
 
         workflow, prompt_agent, prompt_result, mock_provider, ref, planning = self._setup_workflow(
             mock_settings, tmp_path
@@ -961,7 +961,7 @@ class TestProductImageWorkflowOptimizations:
         self, mock_settings, tmp_path: Path
     ) -> None:
         from backend.app.domain.image_generation.dto import PromptAgentResult
-        from backend.app.domain.image_generation.prompt_agent import PromptAgent
+        from backend.app.domain.image_generation.prompt.prompt_agent import PromptAgent
         from backend.app.domain.image_generation.providers.gpt_image_provider import (
             GPTImageProviderError,
         )
